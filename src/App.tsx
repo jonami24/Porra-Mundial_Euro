@@ -21,7 +21,6 @@ import {
   User,
   X,
   Menu,
-  SlidersHorizontal,
 } from 'lucide-react'
 import {
   PUNTOS_POR_DEFECTO,
@@ -1563,7 +1562,7 @@ export function App() {
                     onClick={() => navegar('admin', 'resultados')}
                     className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
                   >
-                    Corregir resultados
+                    Gestión de la porra
                   </button>
                   <button
                     type="button"
@@ -1648,8 +1647,8 @@ export function App() {
                     : 'Gestión de la porra'}
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-                  Corrige los resultados oficiales partido a partido y gestiona
-                  los datos de la porra.
+                  Introduce y actualiza los resultados oficiales de partidos,
+                  goles y datos de la porra día a día.
                 </p>
               </div>
 
@@ -1659,30 +1658,8 @@ export function App() {
                 className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-orange-500 text-white transition cursor-pointer flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Corregir resultados</span>
+                <span>Gestión de la porra</span>
               </button>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => navegar('admin', 'usuarios')}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-[#0f1319] hover:bg-[#191f28] border border-white/10 text-zinc-200 transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <Users className="w-4 h-4 text-orange-400 shrink-0" />
-                  <span>
-                    Solicitudes y plazo ({solicitudesPendientesCount})
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navegar('admin', 'plantilla')}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-[#0f1319] hover:bg-[#191f28] border border-white/10 text-zinc-200 transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <SlidersHorizontal className="w-4 h-4 text-orange-400 shrink-0" />
-                  <span>Equipos y goleadores</span>
-                </button>
-              </div>
             </section>
 
             <section className="grid grid-cols-2 gap-3">
