@@ -24,7 +24,7 @@ import {
 import {
   PUNTOS_POR_DEFECTO,
   PORCENTAJES_PREMIOS_DEFECTO,
-  PREAJUSTES_TORNEO,
+  CONFIG_EUROCOPA_DEFECTO,
   obtenerLetrasGrupos,
   obtenerSeleccionesPorConfig,
   obtenerGoleadoresPorConfig,
@@ -32,9 +32,8 @@ import {
   calcularSignoDesdeMarcador,
   crearFichaVacia,
   crearResultadosOficialesVacios,
-  type ConfiguracionTorneo,
+  type ConfiguracionEurocopa,
   type FichaPronostico,
-  type ModoTorneo,
   type Participante,
   type PartidoPlantilla,
   type PorcentajesPremios,
@@ -55,7 +54,7 @@ type SeccionApp =
   | 'pagos'
   | 'admin'
 
-type TabPanelAdmin = 'usuarios' | 'torneo' | 'plantilla' | 'resultados'
+type TabPanelAdmin = 'calendario' | 'resultados' | 'plantilla' | 'usuarios'
 
 type TabResultadosAdmin =
   | 'partidos'
@@ -67,7 +66,7 @@ type TabResultadosAdmin =
 type VistaModalAcceso = 'login' | 'pedir' | 'estado' | 'recuperar'
 
 interface EstadoGuardado {
-  configTorneo: ConfiguracionTorneo
+  configTorneo: ConfiguracionEurocopa
   plazoCerrado: boolean
   participantes: Participante[]
   partidos: PartidoPlantilla[]
@@ -88,8 +87,8 @@ interface DesglosePuntuacion {
   total: number
 }
 
-const STORAGE_KEY = 'porra_euro_mundial_plantilla_v2'
-const SOLICITUD_LOCAL_KEY = 'porra_euro_mundial_solicitud_id'
+const STORAGE_KEY = 'porra_eurocopa_v1'
+const SOLICITUD_LOCAL_KEY = 'porra_eurocopa_solicitud_id'
 const ADMIN_PIN = '2026'
 
 function generarCodigo6(): string {
@@ -106,7 +105,7 @@ function formatearPct(valor: number): string {
 
 function normalizarFicha(
   ficha: Partial<FichaPronostico> | undefined,
-  config: ConfiguracionTorneo
+  config: ConfiguracionEurocopa
 ): FichaPronostico {
   const base = crearFichaVacia(config)
   if (!ficha) return base
@@ -116,10 +115,6 @@ function normalizarFicha(
     eliminatorias: {
       ...base.eliminatorias,
       ...(ficha.eliminatorias ?? {}),
-      dieciseisavos:
-        ficha.eliminatorias?.dieciseisavos?.length === 32
-          ? ficha.eliminatorias.dieciseisavos
-          : base.eliminatorias.dieciseisavos,
       octavos:
         ficha.eliminatorias?.octavos?.length === 16
           ? ficha.eliminatorias.octavos
@@ -148,7 +143,7 @@ function normalizarFicha(
 
 function normalizarResultadosOficiales(
   res: Partial<ResultadosOficiales> | undefined,
-  config: ConfiguracionTorneo
+  config: ConfiguracionEurocopa
 ): ResultadosOficiales {
   const norm = normalizarFicha(res, config)
   return {
@@ -165,8 +160,8 @@ function cargarEstadoGuardado(): EstadoGuardado | null {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as EstadoGuardado
-    const config: ConfiguracionTorneo = {
-      ...PREAJUSTES_TORNEO.mundial,
+    const config: ConfiguracionEurocopa = {
+      ...CONFIG_EUROCOPA_DEFECTO,
       ...(parsed.configTorneo ?? {}),
       porcentajesPremios: {
         ...PORCENTAJES_PREMIOS_DEFECTO,
@@ -214,8 +209,10 @@ export function App() {
   const [seccion, setSeccion] = useState<SeccionApp>('inicio')
   const [menuAbierto, setMenuAbierto] = useState<boolean>(false)
   const [jornadaActiva, setJornadaActiva] = useState<1 | 2 | 3>(1)
+  const [jornadaCalendario, setJornadaCalendario] = useState<1 | 2 | 3>(1)
   const [jornadaAdmin, setJornadaAdmin] = useState<1 | 2 | 3>(1)
-  const [tabPanelAdmin, setTabPanelAdmin] = useState<TabPanelAdmin>('usuarios')
+  const [tabPanelAdmin, setTabPanelAdmin] =
+    useState<TabPanelAdmin>('calendario')
   const [tabResultadosAdmin, setTabResultadosAdmin] =
     useState<TabResultadosAdmin>('partidos')
   const [esAdmin, setEsAdmin] = useState<boolean>(false)
@@ -225,8 +222,8 @@ export function App() {
   const [pinInput, setPinInput] = useState<string>('')
   const [pinError, setPinError] = useState<boolean>(false)
 
-  const [configTorneo, setConfigTorneo] = useState<ConfiguracionTorneo>(
-    () => estadoInicial?.configTorneo ?? PREAJUSTES_TORNEO.mundial
+  const [configTorneo, setConfigTorneo] = useState<ConfiguracionEurocopa>(
+    () => estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO
   )
   const [plazoCerrado, setPlazoCerrado] = useState<boolean>(
     () => estadoInicial?.plazoCerrado ?? false
@@ -238,7 +235,7 @@ export function App() {
     () =>
       estadoInicial?.partidos ??
       obtenerPartidosIniciales(
-        estadoInicial?.configTorneo ?? PREAJUSTES_TORNEO.mundial
+        estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO
       )
   )
   const [resultadosOficiales, setResultadosOficiales] =
@@ -246,7 +243,7 @@ export function App() {
       () =>
         estadoInicial?.resultadosOficiales ??
         crearResultadosOficialesVacios(
-          estadoInicial?.configTorneo ?? PREAJUSTES_TORNEO.mundial
+          estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO
         )
     )
   const [jugadorSeleccionadoId, setJugadorSeleccionadoId] = useState<string>(
@@ -254,12 +251,12 @@ export function App() {
       estadoInicial?.participantes?.find((p) => p.aprobado && p.activado)?.id ??
       ''
   )
-  const [fechaTablaDiaria, setFechaTablaDiaria] = useState<string>('Día 1')
+  const [fechaTablaDiaria, setFechaTablaDiaria] = useState<string>('')
 
   const [solicitudPendienteId, setSolicitudPendienteId] = useState<string>(
     () => window.localStorage.getItem(SOLICITUD_LOCAL_KEY) ?? ''
   )
-  const [mostrarModalAcceso, setMostrarModalAcceso] = useState<boolean>(true)
+  const [mostrarModalAcceso, setMostrarModalAcceso] = useState<boolean>(false)
   const [vistaModalAcceso, setVistaModalAcceso] = useState<VistaModalAcceso>(
     () =>
       window.localStorage.getItem(SOLICITUD_LOCAL_KEY) ? 'estado' : 'login'
@@ -279,7 +276,7 @@ export function App() {
 
   const [usuarioActivoId, setUsuarioActivoId] = useState<string>('')
   const [fichaForm, setFichaForm] = useState<FichaPronostico>(() =>
-    crearFichaVacia(estadoInicial?.configTorneo ?? PREAJUSTES_TORNEO.mundial)
+    crearFichaVacia(estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO)
   )
   const [mensajeForm, setMensajeForm] = useState<string>('')
 
@@ -414,7 +411,7 @@ export function App() {
         setSeccion('admin')
         window.scrollTo({ top: 0, behavior: 'smooth' })
       } else {
-        setSeccionPendienteAdmin(tabAdmin ?? 'usuarios')
+        setSeccionPendienteAdmin(tabAdmin ?? 'calendario')
         setMostrarLoginAdmin(true)
         setPinInput('')
         setPinError(false)
@@ -455,22 +452,6 @@ export function App() {
     }
   }
 
-  const aplicarConfigTorneo = (nuevaConfig: ConfiguracionTorneo) => {
-    setConfigTorneo(nuevaConfig)
-    setPartidos(obtenerPartidosIniciales(nuevaConfig))
-    setFichaForm(crearFichaVacia(nuevaConfig))
-    setResultadosOficiales(crearResultadosOficialesVacios(nuevaConfig))
-  }
-
-  const cambiarModoPreajustado = (
-    modo: Exclude<ModoTorneo, 'personalizado'>
-  ) => {
-    aplicarConfigTorneo({
-      ...PREAJUSTES_TORNEO[modo],
-      porcentajesPremios: { ...configTorneo.porcentajesPremios },
-    })
-  }
-
   const actualizarPorcentajeAdmin = (
     clave: keyof PorcentajesPremios,
     valorTexto: string
@@ -491,7 +472,7 @@ export function App() {
       const anterior = lista[index]
       const copia = [...lista]
       copia[index] = nuevoNombre
-      const actualizada: ConfiguracionTorneo = {
+      const actualizada: ConfiguracionEurocopa = {
         ...prev,
         selecciones: copia,
       }
@@ -534,7 +515,7 @@ export function App() {
   const comprobarPinAdmin = (e: React.FormEvent) => {
     e.preventDefault()
     if (pinInput.trim() === ADMIN_PIN) {
-      const tabDestino = seccionPendienteAdmin ?? 'usuarios'
+      const tabDestino = seccionPendienteAdmin ?? 'calendario'
       setEsAdmin(true)
       setTabPanelAdmin(tabDestino)
       setSeccionPendienteAdmin(null)
@@ -868,7 +849,7 @@ export function App() {
   const actualizarListaEliminatoria = (
     ronda: keyof Pick<
       PronosticoEliminatorias,
-      'dieciseisavos' | 'octavos' | 'cuartos' | 'semifinales'
+      'octavos' | 'cuartos' | 'semifinales'
     >,
     index: number,
     valor: string
@@ -974,7 +955,7 @@ export function App() {
   const actualizarListaEliminatoriaOficial = (
     ronda: keyof Pick<
       PronosticoEliminatorias,
-      'dieciseisavos' | 'octavos' | 'cuartos' | 'semifinales'
+      'octavos' | 'cuartos' | 'semifinales'
     >,
     index: number,
     valor: string
@@ -1113,11 +1094,6 @@ export function App() {
       return pts
     }
 
-    puntosEliminatorias += contarCoincidenciasRonda(
-      resultadosOficiales.eliminatorias.dieciseisavos,
-      p.pronostico.eliminatorias.dieciseisavos,
-      PUNTOS_POR_DEFECTO.dieciseisavos
-    )
     puntosEliminatorias += contarCoincidenciasRonda(
       resultadosOficiales.eliminatorias.octavos,
       p.pronostico.eliminatorias.octavos,
@@ -1307,67 +1283,29 @@ export function App() {
   const bloquesPronostico: ReadonlyArray<{
     id: SeccionApp
     etiqueta: string
-    subtitulo: string
   }> = [
-    {
-      id: 'partidos',
-      etiqueta: 'Partidos (J1, J2, J3)',
-      subtitulo: 'Marcadores y signos 1/X/2',
-    },
-    {
-      id: 'grupos',
-      etiqueta: 'Grupos',
-      subtitulo: 'Orden del 1º al 4º por grupo',
-    },
-    {
-      id: 'eliminatorias',
-      etiqueta: 'Eliminatorias',
-      subtitulo: 'Cruces, semifinales y campeón',
-    },
-    {
-      id: 'equipos',
-      etiqueta: 'Equipos GF/GC',
-      subtitulo: 'Goles a favor y en contra',
-    },
-    {
-      id: 'extras',
-      etiqueta: 'Goleadores y Extras',
-      subtitulo: 'Goles de jugadores y premios',
-    },
+    { id: 'partidos', etiqueta: 'Partidos (J1, J2, J3)' },
+    { id: 'grupos', etiqueta: 'Grupos' },
+    { id: 'eliminatorias', etiqueta: 'Eliminatorias' },
+    { id: 'equipos', etiqueta: 'Equipos GF/GC' },
+    { id: 'extras', etiqueta: 'Goleadores y Extras' },
   ]
 
-  const seccionesConsulta: ReadonlyArray<{
+  const seccionesPrincipales: ReadonlyArray<{
     id: SeccionApp
     etiqueta: string
-    subtitulo: string
   }> = [
-    {
-      id: 'inicio',
-      etiqueta: 'Inicio',
-      subtitulo: 'Resumen y accesos rápidos',
-    },
-    {
-      id: 'clasificacion',
-      etiqueta: 'Clasificación',
-      subtitulo: 'Puntos, bonus y reparto',
-    },
-    {
-      id: 'participantes',
-      etiqueta: 'Participantes',
-      subtitulo: 'Fichas y tabla diaria',
-    },
-    {
-      id: 'pagos',
-      etiqueta: 'Pagos',
-      subtitulo: 'Estado de pago de participantes',
-    },
+    { id: 'inicio', etiqueta: 'Inicio' },
+    { id: 'clasificacion', etiqueta: 'Clasificación' },
+    { id: 'participantes', etiqueta: 'Participantes' },
+    { id: 'pagos', etiqueta: 'Pagos' },
   ]
 
   const esBloquePronostico = bloquesPronostico.some((b) => b.id === seccion)
 
   const tituloCabeceraMovil = useMemo(() => {
     if (seccion === 'admin') return 'Admin'
-    const todos = [...seccionesConsulta, ...bloquesPronostico]
+    const todos = [...seccionesPrincipales, ...bloquesPronostico]
     return todos.find((item) => item.id === seccion)?.etiqueta ?? 'Inicio'
   }, [seccion])
 
@@ -1456,7 +1394,7 @@ export function App() {
 
         <div className="hidden md:block max-w-6xl mx-auto px-4 pb-3">
           <nav className="flex flex-wrap items-center gap-1.5">
-            {seccionesConsulta.map((item) => {
+            {seccionesPrincipales.map((item) => {
               const activa = seccion === item.id
               return (
                 <button
@@ -1502,37 +1440,35 @@ export function App() {
 
         {menuAbierto && (
           <div className="md:hidden border-t border-white/10 bg-[#0f1319]">
-            <div className="max-w-md mx-auto px-4 py-3">
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => navegar('participantes')}
-                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-                >
-                  Participantes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navegar('admin', 'usuarios')}
-                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-                >
-                  Usuarios y Plazo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navegar('admin', 'resultados')}
-                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
-                >
-                  Gestión de la porra
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navegar('pagos')}
-                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-emerald-300 text-left cursor-pointer"
-                >
-                  Pagos
-                </button>
-              </div>
+            <div className="max-w-md mx-auto px-4 py-3 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => navegar('participantes')}
+                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
+              >
+                Participantes
+              </button>
+              <button
+                type="button"
+                onClick={() => navegar('pagos')}
+                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-emerald-300 text-left cursor-pointer"
+              >
+                Pagos
+              </button>
+              <button
+                type="button"
+                onClick={() => navegar('admin', 'calendario')}
+                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
+              >
+                Calendario y Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => navegar('admin', 'usuarios')}
+                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
+              >
+                Usuarios y Plazo
+              </button>
             </div>
           </div>
         )}
@@ -1600,19 +1536,29 @@ export function App() {
                     : 'Gestión de la porra'}
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-                  Introduce y actualiza los resultados oficiales de partidos,
-                  goles y datos de la porra día a día.
+                  Prepara el calendario de Eurocopa o actualiza los resultados
+                  oficiales cuando se jueguen los partidos.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => navegar('admin', 'resultados')}
-                className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-orange-500 text-white transition cursor-pointer flex items-center justify-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Gestión de la porra</span>
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => navegar('admin', 'calendario')}
+                  className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-orange-500 text-white transition cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Calendar className="w-4 h-4 shrink-0" />
+                  <span>Preparar calendario</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navegar('admin', 'resultados')}
+                  className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide bg-[#0f1319] hover:bg-white/5 border border-orange-500/40 text-orange-300 transition cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Cargar resultados</span>
+                </button>
+              </div>
             </section>
 
             <section className="grid grid-cols-2 gap-3">
@@ -1677,8 +1623,8 @@ export function App() {
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold">Pagos</h2>
                   <p className="text-xs text-zinc-400">
-                    Pulsa en el estado de cada participante para marcarlo como
-                    Pagado o No pagado.
+                    Pulsa en el botón de cada participante para alternar entre
+                    No pagado y Pagado.
                   </p>
                 </div>
               </div>
@@ -1700,19 +1646,9 @@ export function App() {
                       key={p.id}
                       className="p-3.5 rounded-xl bg-[#0f1319] border border-white/10 flex items-center justify-between gap-3"
                     >
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm text-white truncate">
-                          {p.nombre}
-                        </p>
-                        <p className="text-[11px] text-zinc-400">
-                          {p.activado && p.aprobado
-                            ? p.enviado
-                              ? 'Ficha enviada'
-                              : 'Cuenta activa'
-                            : 'Pendiente de activación'}
-                        </p>
-                      </div>
-
+                      <p className="font-bold text-sm text-white truncate">
+                        {p.nombre}
+                      </p>
                       <button
                         type="button"
                         onClick={() => alternarEstadoPago(p.id)}
@@ -1746,8 +1682,8 @@ export function App() {
                 </h2>
                 <p className="text-xs text-zinc-400">
                   Marcador exacto: +{PUNTOS_POR_DEFECTO.partidoExacto} pts ·
-                  Signo independiente (1/X/2): +{PUNTOS_POR_DEFECTO.partidoSigno}{' '}
-                  pts · Ambos = 7 pts
+                  Signo (1/X/2): +{PUNTOS_POR_DEFECTO.partidoSigno} pts · Ambos =
+                  7 pts
                 </p>
               </div>
 
@@ -1860,7 +1796,7 @@ export function App() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               {letrasGrupos.map((letra) => {
                 const orden = fichaForm.grupos[letra] ?? ['', '', '', '']
                 return (
@@ -1909,44 +1845,11 @@ export function App() {
                   Cuadro de Eliminatorias y Podio
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Selecciona las selecciones clasificadas en cada ronda hasta
-                  Subcampeón y Campeón.
+                  Octavos, cuartos, semifinales, 3º/4º puesto, subcampeón y
+                  campeón.
                 </p>
               </div>
             </div>
-
-            {configTorneo.numSelecciones > 24 && (
-              <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-2.5 text-xs">
-                <h3 className="font-bold text-sm text-orange-300">
-                  Dieciseisavos de Final (32 plazas ·{' '}
-                  {PUNTOS_POR_DEFECTO.dieciseisavos} pts x acierto)
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {fichaForm.eliminatorias.dieciseisavos.map((val, idx) => (
-                    <select
-                      key={`16avos_${idx}`}
-                      disabled={!puedeEditarFicha}
-                      value={val}
-                      onChange={(e) =>
-                        actualizarListaEliminatoria(
-                          'dieciseisavos',
-                          idx,
-                          e.target.value
-                        )
-                      }
-                      className="px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10 disabled:opacity-50"
-                    >
-                      <option value="">Plaza {idx + 1}...</option>
-                      {seleccionesTorneo.map((sel) => (
-                        <option key={sel} value={sel}>
-                          {sel}
-                        </option>
-                      ))}
-                    </select>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-2.5 text-xs">
               <h3 className="font-bold text-sm text-orange-300">
@@ -2663,112 +2566,114 @@ export function App() {
                   </div>
                 )}
 
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-                      <Calendar className="w-4 h-4 text-orange-400" />
-                      <span>Tabla diaria:</span>
+                {fechasDisponibles.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+                        <Calendar className="w-4 h-4 text-orange-400" />
+                        <span>Tabla diaria:</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {fechasDisponibles.map((fecha) => {
+                          const activa = fecha === fechaTablaDiaria
+                          return (
+                            <button
+                              key={fecha}
+                              onClick={() => setFechaTablaDiaria(fecha)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
+                              style={{
+                                backgroundColor: activa ? '#ea580c' : '#0f1319',
+                                borderColor: activa
+                                  ? '#f97316'
+                                  : 'rgba(255, 255, 255, 0.1)',
+                                color: '#ffffff',
+                              }}
+                            >
+                              {fecha}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {fechasDisponibles.map((fecha) => {
-                        const activa = fecha === fechaTablaDiaria
-                        return (
-                          <button
-                            key={fecha}
-                            onClick={() => setFechaTablaDiaria(fecha)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
-                            style={{
-                              backgroundColor: activa ? '#ea580c' : '#0f1319',
-                              borderColor: activa
-                                ? '#f97316'
-                                : 'rgba(255, 255, 255, 0.1)',
-                              color: '#ffffff',
-                            }}
-                          >
-                            {fecha}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
 
-                  <div className="overflow-x-auto rounded-xl border border-white/10">
-                    <table className="w-full text-xs text-center border-collapse">
-                      <thead className="bg-[#0f1319]">
-                        <tr>
-                          <th
-                            rowSpan={2}
-                            className="py-2.5 px-3 text-left sticky left-0 z-10 bg-[#0f1319] border-r border-white/10"
-                          >
-                            Jugador
-                          </th>
-                          {partidosDelDia.map((partido) => (
+                    <div className="overflow-x-auto rounded-xl border border-white/10">
+                      <table className="w-full text-xs text-center border-collapse">
+                        <thead className="bg-[#0f1319]">
+                          <tr>
                             <th
-                              key={partido.id}
-                              colSpan={2}
-                              className="py-2 px-2 border-r border-white/10 font-semibold"
+                              rowSpan={2}
+                              className="py-2.5 px-3 text-left sticky left-0 z-10 bg-[#0f1319] border-r border-white/10"
                             >
-                              {partido.local} - {partido.visitante}
+                              Jugador
                             </th>
-                          ))}
-                        </tr>
-                        <tr className="border-t border-white/10">
-                          {partidosDelDia.map((partido) => (
-                            <th
-                              key={`${partido.id}-sub`}
-                              colSpan={2}
-                              className="py-1.5 px-2 border-r border-white/10 text-[11px] font-medium text-zinc-400"
-                            >
-                              <div className="grid grid-cols-2 gap-2">
-                                <span>MARC</span>
-                                <span>SIG</span>
-                              </div>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {participantesAprobados.map((p) => (
-                          <tr key={p.id} className="border-t border-white/10">
-                            <td className="py-2.5 px-3 text-left font-semibold sticky left-0 z-10 bg-[#14181f] border-r border-white/10 whitespace-nowrap">
-                              {p.nombre}
-                            </td>
-                            {partidosDelDia.map((partido) => {
-                              const pron = p.pronostico.partidos[partido.id]
-                              const marcador =
-                                pron &&
-                                pron.golesLocal !== '' &&
-                                pron.golesVisitante !== ''
-                                  ? `${pron.golesLocal}-${pron.golesVisitante}`
-                                  : '—'
-                              const signo =
-                                pron?.signo ||
-                                calcularSignoDesdeMarcador(
-                                  pron?.golesLocal ?? '',
-                                  pron?.golesVisitante ?? ''
-                                ) ||
-                                '—'
-                              return (
-                                <td
-                                  key={`${p.id}-${partido.id}`}
-                                  colSpan={2}
-                                  className="py-2.5 px-2 border-r border-white/10 whitespace-nowrap"
-                                >
-                                  <div className="grid grid-cols-2 gap-2 font-semibold">
-                                    <span>{marcador}</span>
-                                    <span className="text-orange-400">
-                                      {signo}
-                                    </span>
-                                  </div>
-                                </td>
-                              )
-                            })}
+                            {partidosDelDia.map((partido) => (
+                              <th
+                                key={partido.id}
+                                colSpan={2}
+                                className="py-2 px-2 border-r border-white/10 font-semibold"
+                              >
+                                {partido.local} - {partido.visitante}
+                              </th>
+                            ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                          <tr className="border-t border-white/10">
+                            {partidosDelDia.map((partido) => (
+                              <th
+                                key={`${partido.id}-sub`}
+                                colSpan={2}
+                                className="py-1.5 px-2 border-r border-white/10 text-[11px] font-medium text-zinc-400"
+                              >
+                                <div className="grid grid-cols-2 gap-2">
+                                  <span>MARC</span>
+                                  <span>SIG</span>
+                                </div>
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {participantesAprobados.map((p) => (
+                            <tr key={p.id} className="border-t border-white/10">
+                              <td className="py-2.5 px-3 text-left font-semibold sticky left-0 z-10 bg-[#14181f] border-r border-white/10 whitespace-nowrap">
+                                {p.nombre}
+                              </td>
+                              {partidosDelDia.map((partido) => {
+                                const pron = p.pronostico.partidos[partido.id]
+                                const marcador =
+                                  pron &&
+                                  pron.golesLocal !== '' &&
+                                  pron.golesVisitante !== ''
+                                    ? `${pron.golesLocal}-${pron.golesVisitante}`
+                                    : '—'
+                                const signo =
+                                  pron?.signo ||
+                                  calcularSignoDesdeMarcador(
+                                    pron?.golesLocal ?? '',
+                                    pron?.golesVisitante ?? ''
+                                  ) ||
+                                  '—'
+                                return (
+                                  <td
+                                    key={`${p.id}-${partido.id}`}
+                                    colSpan={2}
+                                    className="py-2.5 px-2 border-r border-white/10 whitespace-nowrap"
+                                  >
+                                    <div className="grid grid-cols-2 gap-2 font-semibold">
+                                      <span>{marcador}</span>
+                                      <span className="text-orange-400">
+                                        {signo}
+                                      </span>
+                                    </div>
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </section>
@@ -2778,7 +2683,7 @@ export function App() {
           <section className="rounded-2xl p-4 sm:p-6 bg-[#14181f] border border-white/10 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg sm:text-xl font-bold">
-                Panel de administración
+                Panel de administración · Eurocopa
               </h2>
               <button
                 onClick={cerrarSesionAdmin}
@@ -2792,10 +2697,10 @@ export function App() {
             <div className="flex flex-wrap gap-1.5 bg-[#0f1319] p-1.5 rounded-xl border border-white/10">
               {(
                 [
-                  ['resultados', 'Corregir Resultados'],
-                  ['usuarios', 'Usuarios y Plazo'],
+                  ['calendario', 'Calendario'],
+                  ['resultados', 'Resultados'],
                   ['plantilla', 'Equipos y Goleadores'],
-                  ['torneo', 'Torneo y Porcentajes'],
+                  ['usuarios', 'Usuarios y Plazo'],
                 ] as const
               ).map(([id, etiqueta]) => (
                 <button
@@ -2814,381 +2719,131 @@ export function App() {
               ))}
             </div>
 
-            {tabPanelAdmin === 'usuarios' && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3">
-                  <div className="flex items-center gap-2 font-semibold text-sm">
-                    <UserCheck className="w-4 h-4 text-orange-400" />
-                    <span>
-                      Solicitudes y participantes ({participantesAprobados.length}{' '}
-                      activos / {participantes.length} total)
-                    </span>
-                  </div>
-
-                  {participantes.length === 0 ? (
-                    <p className="text-xs text-zinc-400">
-                      Aún no hay ninguna solicitud de acceso.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 text-xs">
-                      {participantes.map((p) => (
-                        <div
-                          key={p.id}
-                          className="p-3 rounded-xl bg-[#14181f] border border-white/10 flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <div className="space-y-0.5">
-                            <p className="font-bold text-sm">{p.nombre}</p>
-                            {!p.aprobado ? (
-                              <p className="text-[11px] text-amber-300 font-medium">
-                                Pendiente de aceptar solicitud
-                              </p>
-                            ) : !p.activado ? (
-                              <p className="text-[11px] text-orange-300 font-semibold">
-                                Aceptado · Código de activación:{' '}
-                                <span className="font-mono text-sm text-white bg-black/40 px-2 py-0.5 rounded">
-                                  {p.codigoActivacion}
-                                </span>
-                              </p>
-                            ) : (
-                              <p className="text-[11px] text-emerald-400 font-medium">
-                                Cuenta activa
-                                {p.codigoRecuperacion
-                                  ? ` · Código recuperación: ${p.codigoRecuperacion}`
-                                  : ''}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {!p.aprobado && (
-                              <button
-                                type="button"
-                                onClick={() => aceptarSolicitudAdmin(p.id)}
-                                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer"
-                              >
-                                Aceptar y generar código
-                              </button>
-                            )}
-
-                            {p.aprobado &&
-                              !p.activado &&
-                              p.codigoActivacion && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    copiarCodigo(p.id, p.codigoActivacion!)
-                                  }
-                                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-orange-500/40 text-orange-300 flex items-center gap-1 cursor-pointer"
-                                >
-                                  {codigoCopiadoId === p.id ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Copiado</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Copiar código</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
-
-                            {p.activado && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    generarCodigoRecuperacionAdmin(p.id)
-                                  }
-                                  title="Generar código de recuperación de contraseña"
-                                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-amber-500/40 text-amber-300 flex items-center gap-1 cursor-pointer"
-                                >
-                                  <KeyRound className="w-3.5 h-3.5" />
-                                  <span>Clave</span>
-                                </button>
-                                {p.codigoRecuperacion && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      copiarCodigo(
-                                        `${p.id}_rec`,
-                                        p.codigoRecuperacion!
-                                      )
-                                    }
-                                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-200 cursor-pointer"
-                                  >
-                                    {codigoCopiadoId === `${p.id}_rec`
-                                      ? 'Copiado'
-                                      : `Copiar ${p.codigoRecuperacion}`}
-                                  </button>
-                                )}
-                              </>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => eliminarParticipanteAdmin(p.id)}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-white/10 text-zinc-400 hover:text-red-400 cursor-pointer"
-                            >
-                              Borrar
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#0f1319] border border-white/10">
-                  <div className="flex items-start gap-3">
-                    {plazoCerrado ? (
-                      <Lock className="w-5 h-5 mt-0.5 shrink-0 text-orange-400" />
-                    ) : (
-                      <Unlock className="w-5 h-5 mt-0.5 shrink-0 text-orange-400" />
-                    )}
-                    <div>
-                      <p className="font-semibold text-sm">
-                        Estado del plazo: {plazoCerrado ? 'Cerrado' : 'Abierto'}
-                      </p>
-                      <p className="text-xs text-zinc-400">
-                        Al cerrarlo se bloquea la edición y se desbloquean las
-                        hojas en Participantes.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setPlazoCerrado((prev) => !prev)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer shrink-0"
-                  >
-                    {plazoCerrado ? 'Reabrir plazo' : 'Cerrar plazo'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {tabPanelAdmin === 'torneo' && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-sm">
-                      Formato de torneo (Mundial / Eurocopa / Personalizado)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        onClick={() => cambiarModoPreajustado('mundial')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
-                        style={{
-                          backgroundColor:
-                            configTorneo.modo === 'mundial'
-                              ? '#ea580c'
-                              : '#14181f',
-                          borderColor: 'rgba(255, 255, 255, 0.1)',
-                          color: '#ffffff',
-                        }}
-                      >
-                        Mundial (48 / 12)
-                      </button>
-                      <button
-                        onClick={() => cambiarModoPreajustado('eurocopa')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
-                        style={{
-                          backgroundColor:
-                            configTorneo.modo === 'eurocopa'
-                              ? '#ea580c'
-                              : '#14181f',
-                          borderColor: 'rgba(255, 255, 255, 0.1)',
-                          color: '#ffffff',
-                        }}
-                      >
-                        Eurocopa (24 / 6)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div>
-                      <label className="block font-medium mb-1 text-zinc-300">
-                        Nombre del torneo
-                      </label>
-                      <input
-                        type="text"
-                        value={configTorneo.nombreTorneo}
-                        onChange={(e) =>
-                          setConfigTorneo((prev) => ({
-                            ...prev,
-                            modo: 'personalizado',
-                            nombreTorneo: e.target.value,
-                          }))
-                        }
-                        className="w-full px-3 py-2 rounded-lg border bg-[#14181f] border-white/10"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-medium mb-1 text-zinc-300">
-                        Número de equipos
-                      </label>
-                      <input
-                        type="number"
-                        min={2}
-                        max={64}
-                        value={configTorneo.numSelecciones}
-                        onChange={(e) =>
-                          aplicarConfigTorneo({
-                            ...configTorneo,
-                            modo: 'personalizado',
-                            numSelecciones: Math.max(
-                              2,
-                              Number(e.target.value) || 2
-                            ),
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border bg-[#14181f] border-white/10"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-medium mb-1 text-zinc-300">
-                        Número de grupos
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={16}
-                        value={configTorneo.numGrupos}
-                        onChange={(e) =>
-                          aplicarConfigTorneo({
-                            ...configTorneo,
-                            modo: 'personalizado',
-                            numGrupos: Math.max(
-                              1,
-                              Math.min(16, Number(e.target.value) || 1)
-                            ),
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border bg-[#14181f] border-white/10"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-semibold text-sm text-orange-300">
-                        Reparto porcentual (5 primeros puestos)
-                      </p>
-                      <p className="text-zinc-400">
-                        Por defecto: 54% · 25% · 14% · 3,5% · 3,5% (suma{' '}
-                        {formatearPct(sumaPorcentajes)}).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfigTorneo((prev) => ({
-                          ...prev,
-                          porcentajesPremios: { ...PORCENTAJES_PREMIOS_DEFECTO },
-                        }))
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-[#14181f] border border-white/10 font-semibold cursor-pointer"
-                    >
-                      Restaurar 54 / 25 / 14 / 3,5 / 3,5
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                    {(
-                      [
-                        ['primero', '1º puesto (%)'],
-                        ['segundo', '2º puesto (%)'],
-                        ['tercero', '3º puesto (%)'],
-                        ['cuarto', '4º puesto (%)'],
-                        ['quinto', '5º puesto (%)'],
-                      ] as const
-                    ).map(([clave, etiqueta]) => (
-                      <div
-                        key={clave}
-                        className="p-2.5 rounded-xl bg-[#14181f] border border-white/10"
-                      >
-                        <label className="block text-zinc-400 mb-1">
-                          {etiqueta}
-                        </label>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={0}
-                          max={100}
-                          value={configTorneo.porcentajesPremios[clave]}
-                          onChange={(e) =>
-                            actualizarPorcentajeAdmin(clave, e.target.value)
-                          }
-                          className="w-full px-2.5 py-1.5 rounded border font-bold bg-[#0f1319] border-white/10"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {tabPanelAdmin === 'plantilla' && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
+            {tabPanelAdmin === 'calendario' && (
+              <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold text-sm text-orange-300">
-                      Nombres de las selecciones ({seleccionesTorneo.length}{' '}
-                      huecos)
+                      Preparar partidos de cada jornada
                     </p>
                     <p className="text-zinc-400">
-                      Escribe cada selección clasificada; se actualizará en toda
-                      la plantilla.
+                      Define fecha, hora, grupo y selecciones sin tocar los
+                      goles oficiales.
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
-                    {seleccionesTorneo.map((sel, idx) => (
-                      <div
-                        key={`sel_admin_${idx}`}
-                        className="flex items-center gap-1.5"
+                  <div className="flex gap-1 bg-[#14181f] p-1 rounded-xl border border-white/10">
+                    {([1, 2, 3] as const).map((j) => (
+                      <button
+                        key={j}
+                        type="button"
+                        onClick={() => setJornadaCalendario(j)}
+                        className="px-3 py-1 rounded-lg font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor:
+                            jornadaCalendario === j ? '#ea580c' : 'transparent',
+                          color: '#ffffff',
+                        }}
                       >
-                        <span className="w-6 text-[11px] text-zinc-500 shrink-0">
-                          #{idx + 1}
-                        </span>
-                        <input
-                          type="text"
-                          value={sel}
-                          onChange={(e) =>
-                            actualizarNombreSeleccionAdmin(idx, e.target.value)
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
-                        />
-                      </div>
+                        Jornada {j}
+                      </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
-                  <p className="font-semibold text-sm text-orange-300">
-                    Lista de 16 goleadores destacados
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {goleadoresTorneo.map((jug, idx) => (
-                      <div
-                        key={`jug_admin_${idx}`}
-                        className="flex items-center gap-1.5"
-                      >
-                        <span className="w-5 text-[11px] text-zinc-500 shrink-0">
-                          {idx + 1}.
+                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                  {partidosPorJornada[jornadaCalendario].map((partido) => (
+                    <div
+                      key={partido.id}
+                      className="p-3 rounded-xl bg-[#14181f] border border-white/10 grid grid-cols-1 lg:grid-cols-12 gap-2 items-center"
+                    >
+                      <div className="lg:col-span-4 flex items-center gap-1.5">
+                        <span className="text-zinc-500 w-6">
+                          #{partido.orden}
                         </span>
                         <input
                           type="text"
-                          value={jug}
+                          value={partido.fecha}
                           onChange={(e) =>
-                            actualizarNombreGoleadorAdmin(idx, e.target.value)
+                            actualizarDatosPartidoAdmin(
+                              partido.id,
+                              'fecha',
+                              e.target.value
+                            )
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
+                          placeholder="Fecha / Día"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
                         />
+                        <input
+                          type="text"
+                          value={partido.hora}
+                          onChange={(e) =>
+                            actualizarDatosPartidoAdmin(
+                              partido.id,
+                              'hora',
+                              e.target.value
+                            )
+                          }
+                          placeholder="Hora"
+                          className="w-16 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
+                        />
+                        <select
+                          value={partido.grupo}
+                          onChange={(e) =>
+                            actualizarDatosPartidoAdmin(
+                              partido.id,
+                              'grupo',
+                              e.target.value
+                            )
+                          }
+                          className="w-14 px-1.5 py-1 rounded border bg-[#0f1319] border-white/10"
+                        >
+                          {letrasGrupos.map((l) => (
+                            <option key={l} value={l}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                    ))}
-                  </div>
+
+                      <div className="lg:col-span-8 flex items-center gap-1.5">
+                        <select
+                          value={partido.local}
+                          onChange={(e) =>
+                            actualizarDatosPartidoAdmin(
+                              partido.id,
+                              'local',
+                              e.target.value
+                            )
+                          }
+                          className="flex-1 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
+                        >
+                          {seleccionesTorneo.map((sel) => (
+                            <option key={sel} value={sel}>
+                              {sel}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-zinc-500">vs</span>
+                        <select
+                          value={partido.visitante}
+                          onChange={(e) =>
+                            actualizarDatosPartidoAdmin(
+                              partido.id,
+                              'visitante',
+                              e.target.value
+                            )
+                          }
+                          className="flex-1 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
+                        >
+                          {seleccionesTorneo.map((sel) => (
+                            <option key={sel} value={sel}>
+                              {sel}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -3198,11 +2853,11 @@ export function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold text-sm text-orange-300">
-                      Corregir resultados oficiales por bloque
+                      Resultados oficiales del torneo
                     </p>
                     <p className="text-zinc-400">
-                      Introduce marcadores, signos, goles por equipo,
-                      goleadores, grupos, eliminatorias o extras.
+                      Introduce los goles reales de partidos, grupos,
+                      eliminatorias, equipos o extras.
                     </p>
                   </div>
 
@@ -3264,96 +2919,19 @@ export function App() {
                         return (
                           <div
                             key={partido.id}
-                            className="p-3 rounded-xl bg-[#14181f] border border-white/10 grid grid-cols-1 lg:grid-cols-12 gap-2 items-center"
+                            className="p-3 rounded-xl bg-[#14181f] border border-white/10 flex items-center justify-between gap-2"
                           >
-                            <div className="lg:col-span-3 flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                value={partido.fecha}
-                                onChange={(e) =>
-                                  actualizarDatosPartidoAdmin(
-                                    partido.id,
-                                    'fecha',
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Día"
-                                className="w-20 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
-                              />
-                              <input
-                                type="text"
-                                value={partido.hora}
-                                onChange={(e) =>
-                                  actualizarDatosPartidoAdmin(
-                                    partido.id,
-                                    'hora',
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Hora"
-                                className="w-16 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
-                              />
-                              <select
-                                value={partido.grupo}
-                                onChange={(e) =>
-                                  actualizarDatosPartidoAdmin(
-                                    partido.id,
-                                    'grupo',
-                                    e.target.value
-                                  )
-                                }
-                                className="w-14 px-1.5 py-1 rounded border bg-[#0f1319] border-white/10"
-                              >
-                                {letrasGrupos.map((l) => (
-                                  <option key={l} value={l}>
-                                    {l}
-                                  </option>
-                                ))}
-                              </select>
+                            <div className="min-w-0">
+                              <p className="text-[11px] text-zinc-400">
+                                #{partido.orden} · {partido.fecha} · G.
+                                {partido.grupo}
+                              </p>
+                              <p className="font-bold text-sm truncate">
+                                {partido.local} vs {partido.visitante}
+                              </p>
                             </div>
 
-                            <div className="lg:col-span-6 flex items-center gap-1.5">
-                              <select
-                                value={partido.local}
-                                onChange={(e) =>
-                                  actualizarDatosPartidoAdmin(
-                                    partido.id,
-                                    'local',
-                                    e.target.value
-                                  )
-                                }
-                                className="flex-1 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
-                              >
-                                {seleccionesTorneo.map((sel) => (
-                                  <option key={sel} value={sel}>
-                                    {sel}
-                                  </option>
-                                ))}
-                              </select>
-                              <span className="text-zinc-500">vs</span>
-                              <select
-                                value={partido.visitante}
-                                onChange={(e) =>
-                                  actualizarDatosPartidoAdmin(
-                                    partido.id,
-                                    'visitante',
-                                    e.target.value
-                                  )
-                                }
-                                className="flex-1 px-2 py-1 rounded border bg-[#0f1319] border-white/10"
-                              >
-                                {seleccionesTorneo.map((sel) => (
-                                  <option key={sel} value={sel}>
-                                    {sel}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="lg:col-span-3 flex items-center justify-end gap-1.5">
-                              <span className="text-[11px] text-zinc-400">
-                                Oficial:
-                              </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <input
                                 type="number"
                                 min={0}
@@ -3395,7 +2973,7 @@ export function App() {
                 )}
 
                 {tabResultadosAdmin === 'grupos' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {letrasGrupos.map((letra) => {
                       const orden = resultadosOficiales.grupos[letra] ?? [
                         '',
@@ -3444,39 +3022,6 @@ export function App() {
 
                 {tabResultadosAdmin === 'eliminatorias' && (
                   <div className="space-y-4">
-                    {configTorneo.numSelecciones > 24 && (
-                      <div className="p-3 rounded-xl bg-[#14181f] border border-white/10 space-y-2">
-                        <p className="font-bold text-orange-300">
-                          Dieciseisavos oficiales (32 plazas · 5 pts c/u)
-                        </p>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {resultadosOficiales.eliminatorias.dieciseisavos.map(
-                            (val, idx) => (
-                              <select
-                                key={`of_16_${idx}`}
-                                value={val}
-                                onChange={(e) =>
-                                  actualizarListaEliminatoriaOficial(
-                                    'dieciseisavos',
-                                    idx,
-                                    e.target.value
-                                  )
-                                }
-                                className="px-2 py-1 rounded border bg-[#0f1319] border-white/10"
-                              >
-                                <option value="">Plaza {idx + 1}...</option>
-                                {seleccionesTorneo.map((sel) => (
-                                  <option key={sel} value={sel}>
-                                    {sel}
-                                  </option>
-                                ))}
-                              </select>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    )}
-
                     <div className="p-3 rounded-xl bg-[#14181f] border border-white/10 space-y-2">
                       <p className="font-bold text-orange-300">
                         Octavos oficiales (16 plazas · 8 pts c/u)
@@ -3886,6 +3431,277 @@ export function App() {
                 )}
               </div>
             )}
+
+            {tabPanelAdmin === 'plantilla' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-sm text-orange-300">
+                      Selecciones de la Eurocopa ({seleccionesTorneo.length})
+                    </p>
+                    <p className="text-zinc-400">
+                      Escribe las 24 selecciones; se reflejarán en calendario,
+                      grupos y pronósticos.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
+                    {seleccionesTorneo.map((sel, idx) => (
+                      <div
+                        key={`sel_admin_${idx}`}
+                        className="flex items-center gap-1.5"
+                      >
+                        <span className="w-6 text-[11px] text-zinc-500 shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={sel}
+                          onChange={(e) =>
+                            actualizarNombreSeleccionAdmin(idx, e.target.value)
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
+                  <p className="font-semibold text-sm text-orange-300">
+                    Lista de 16 goleadores destacados
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {goleadoresTorneo.map((jug, idx) => (
+                      <div
+                        key={`jug_admin_${idx}`}
+                        className="flex items-center gap-1.5"
+                      >
+                        <span className="w-5 text-[11px] text-zinc-500 shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={jug}
+                          onChange={(e) =>
+                            actualizarNombreGoleadorAdmin(idx, e.target.value)
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-sm text-orange-300">
+                        Reparto porcentual (5 primeros puestos)
+                      </p>
+                      <p className="text-zinc-400">
+                        Suma actual: {formatearPct(sumaPorcentajes)}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfigTorneo((prev) => ({
+                          ...prev,
+                          porcentajesPremios: { ...PORCENTAJES_PREMIOS_DEFECTO },
+                        }))
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-[#14181f] border border-white/10 font-semibold cursor-pointer"
+                    >
+                      Restaurar 54 / 25 / 14 / 3,5 / 3,5
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {(
+                      [
+                        ['primero', '1º puesto (%)'],
+                        ['segundo', '2º puesto (%)'],
+                        ['tercero', '3º puesto (%)'],
+                        ['cuarto', '4º puesto (%)'],
+                        ['quinto', '5º puesto (%)'],
+                      ] as const
+                    ).map(([clave, etiqueta]) => (
+                      <div
+                        key={clave}
+                        className="p-2.5 rounded-xl bg-[#14181f] border border-white/10"
+                      >
+                        <label className="block text-zinc-400 mb-1">
+                          {etiqueta}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min={0}
+                          max={100}
+                          value={configTorneo.porcentajesPremios[clave]}
+                          onChange={(e) =>
+                            actualizarPorcentajeAdmin(clave, e.target.value)
+                          }
+                          className="w-full px-2.5 py-1.5 rounded border font-bold bg-[#0f1319] border-white/10"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tabPanelAdmin === 'usuarios' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#0f1319] border border-white/10 space-y-3">
+                  <div className="flex items-center gap-2 font-semibold text-sm">
+                    <UserCheck className="w-4 h-4 text-orange-400" />
+                    <span>
+                      Solicitudes y participantes ({participantesAprobados.length}{' '}
+                      activos / {participantes.length} total)
+                    </span>
+                  </div>
+
+                  {participantes.length === 0 ? (
+                    <p className="text-xs text-zinc-400">
+                      Aún no hay ninguna solicitud de acceso.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 text-xs">
+                      {participantes.map((p) => (
+                        <div
+                          key={p.id}
+                          className="p-3 rounded-xl bg-[#14181f] border border-white/10 flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-sm">{p.nombre}</p>
+                            {!p.aprobado ? (
+                              <p className="text-[11px] text-amber-300 font-medium">
+                                Pendiente de aceptar solicitud
+                              </p>
+                            ) : !p.activado ? (
+                              <p className="text-[11px] text-orange-300 font-semibold">
+                                Aceptado · Código de activación:{' '}
+                                <span className="font-mono text-sm text-white bg-black/40 px-2 py-0.5 rounded">
+                                  {p.codigoActivacion}
+                                </span>
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-emerald-400 font-medium">
+                                Cuenta activa
+                                {p.codigoRecuperacion
+                                  ? ` · Código recuperación: ${p.codigoRecuperacion}`
+                                  : ''}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!p.aprobado && (
+                              <button
+                                type="button"
+                                onClick={() => aceptarSolicitudAdmin(p.id)}
+                                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer"
+                              >
+                                Aceptar y generar código
+                              </button>
+                            )}
+
+                            {p.aprobado &&
+                              !p.activado &&
+                              p.codigoActivacion && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    copiarCodigo(p.id, p.codigoActivacion!)
+                                  }
+                                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-orange-500/40 text-orange-300 flex items-center gap-1 cursor-pointer"
+                                >
+                                  {codigoCopiadoId === p.id ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" />
+                                      <span>Copiado</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5" />
+                                      <span>Copiar código</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+
+                            {p.activado && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    generarCodigoRecuperacionAdmin(p.id)
+                                  }
+                                  title="Generar código de recuperación de contraseña"
+                                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-amber-500/40 text-amber-300 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" />
+                                  <span>Clave</span>
+                                </button>
+                                {p.codigoRecuperacion && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      copiarCodigo(
+                                        `${p.id}_rec`,
+                                        p.codigoRecuperacion!
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-200 cursor-pointer"
+                                  >
+                                    {codigoCopiadoId === `${p.id}_rec`
+                                      ? 'Copiado'
+                                      : `Copiar ${p.codigoRecuperacion}`}
+                                  </button>
+                                )}
+                              </>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => eliminarParticipanteAdmin(p.id)}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1319] border border-white/10 text-zinc-400 hover:text-red-400 cursor-pointer"
+                            >
+                              Borrar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#0f1319] border border-white/10">
+                  <div className="flex items-start gap-3">
+                    {plazoCerrado ? (
+                      <Lock className="w-5 h-5 mt-0.5 shrink-0 text-orange-400" />
+                    ) : (
+                      <Unlock className="w-5 h-5 mt-0.5 shrink-0 text-orange-400" />
+                    )}
+                    <div>
+                      <p className="font-semibold text-sm">
+                        Estado del plazo: {plazoCerrado ? 'Cerrado' : 'Abierto'}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        Al cerrarlo se bloquea la edición y se desbloquean las
+                        hojas en Participantes.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setPlazoCerrado((prev) => !prev)}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer shrink-0"
+                  >
+                    {plazoCerrado ? 'Reabrir plazo' : 'Cerrar plazo'}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
       </main>
@@ -4271,9 +4087,9 @@ export function App() {
                 onClick={() => {
                   setMostrarModalAcceso(false)
                   if (esAdmin) {
-                    navegar('admin', seccionPendienteAdmin ?? 'resultados')
+                    navegar('admin', seccionPendienteAdmin ?? 'calendario')
                   } else {
-                    setSeccionPendienteAdmin('resultados')
+                    setSeccionPendienteAdmin('calendario')
                     setMostrarLoginAdmin(true)
                     setPinInput('')
                     setPinError(false)
@@ -4307,8 +4123,8 @@ export function App() {
               <h3 className="font-bold text-base">Acceso Administrador</h3>
             </div>
             <p className="text-xs text-zinc-400">
-              Introduce el PIN de administrador para configurar la plantilla,
-              aprobar cuentas, cerrar el plazo o cargar resultados.
+              Introduce el PIN de administrador para preparar el calendario,
+              cargar resultados, aprobar cuentas o gestionar pagos.
             </p>
             <div className="space-y-1">
               <input
