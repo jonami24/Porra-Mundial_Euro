@@ -96,6 +96,15 @@ export interface Participante {
   pronostico: FichaPronostico
 }
 
+export interface PartidoBaseCronologico {
+  jornada: 1 | 2 | 3
+  fecha: string
+  hora: string
+  grupo: string
+  local: string
+  visitante: string
+}
+
 export const PORCENTAJES_PREMIOS_DEFECTO: PorcentajesPremios = {
   primero: 54,
   segundo: 25,
@@ -179,13 +188,42 @@ export function obtenerGoleadoresPorConfig(
   })
 }
 
-export function obtenerPartidosIniciales(
-  config: ConfiguracionTorneo
+function construirListaCronologicaPorJornadas(
+  numSelecciones: number,
+  numGrupos: number,
+  selecciones: string[],
+  bloquesCronologicos?: Array<{
+    jornada: 1 | 2 | 3
+    fecha: string
+    hora: string
+    grupo: string
+    localIdx: number
+    visitanteIdx: number
+  }>
 ): PartidoPlantilla[] {
-  const letras = obtenerLetrasGrupos(config.numGrupos)
-  const selecciones = obtenerSeleccionesPorConfig(config)
-  const partidosPorJornada = Math.max(1, Math.floor(config.numSelecciones / 2))
-  const lista: PartidoPlantilla[] = []
+  const letras = obtenerLetrasGrupos(numGrupos)
+  const partidosPorJornada = Math.max(1, Math.floor(numSelecciones / 2))
+  const contadoresJornada: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 }
+  const resultado: PartidoPlantilla[] = []
+
+  if (bloquesCronologicos && bloquesCronologicos.length > 0) {
+    for (const item of bloquesCronologicos) {
+      contadoresJornada[item.jornada] += 1
+      const orden = contadoresJornada[item.jornada]
+      resultado.push({
+        id: `j${item.jornada}_p${orden}`,
+        jornada: item.jornada,
+        orden,
+        fecha: item.fecha,
+        hora: item.hora,
+        grupo: item.grupo,
+        local: selecciones[item.localIdx] ?? `Equipo ${item.localIdx + 1}`,
+        visitante:
+          selecciones[item.visitanteIdx] ?? `Equipo ${item.visitanteIdx + 1}`,
+      })
+    }
+    return resultado
+  }
 
   const jornadas: Array<1 | 2 | 3> = [1, 2, 3]
   for (const jornada of jornadas) {
@@ -193,27 +231,26 @@ export function obtenerPartidosIniciales(
       const grupoIdx = idx % letras.length
       const grupo = letras[grupoIdx]
       const baseEq = grupoIdx * 4
+      const esSegundo = Math.floor(idx / letras.length) === 1
 
       let localIdx = baseEq
       let visitanteIdx = baseEq + 1
       if (jornada === 1) {
-        const esSegundo = Math.floor(idx / letras.length) === 1
         localIdx = esSegundo ? baseEq + 2 : baseEq
         visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 1
       } else if (jornada === 2) {
-        const esSegundo = Math.floor(idx / letras.length) === 1
         localIdx = esSegundo ? baseEq + 1 : baseEq
         visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 2
       } else {
-        const esSegundo = Math.floor(idx / letras.length) === 1
         localIdx = esSegundo ? baseEq + 1 : baseEq + 3
         visitanteIdx = esSegundo ? baseEq + 2 : baseEq
       }
 
-      lista.push({
-        id: `j${jornada}_p${idx + 1}`,
+      const orden = idx + 1
+      resultado.push({
+        id: `j${jornada}_p${orden}`,
         jornada,
-        orden: idx + 1,
+        orden,
         fecha: `Día ${(jornada - 1) * 4 + (idx % 4) + 1}`,
         hora: '',
         grupo,
@@ -223,7 +260,139 @@ export function obtenerPartidosIniciales(
     }
   }
 
-  return lista
+  return resultado
+}
+
+// Estructura cronológica predefinida para Mundial (48 equipos / 12 grupos):
+// Reordena o sustituye estas filas cuando tengas el calendario oficial definitivo.
+const CRONOLOGIA_MUNDIAL_BASE: Array<{
+  jornada: 1 | 2 | 3
+  fecha: string
+  hora: string
+  grupo: string
+  localIdx: number
+  visitanteIdx: number
+}> = (() => {
+  const filas: Array<{
+    jornada: 1 | 2 | 3
+    fecha: string
+    hora: string
+    grupo: string
+    localIdx: number
+    visitanteIdx: number
+  }> = []
+  const numGrupos = 12
+  const partidosPorJornada = 24
+  for (const jornada of [1, 2, 3] as const) {
+    for (let i = 0; i < partidosPorJornada; i++) {
+      const grupoIdx = i % numGrupos
+      const grupo = String.fromCharCode(65 + grupoIdx)
+      const baseEq = grupoIdx * 4
+      const esSegundo = Math.floor(i / numGrupos) === 1
+      let localIdx = baseEq
+      let visitanteIdx = baseEq + 1
+      if (jornada === 1) {
+        localIdx = esSegundo ? baseEq + 2 : baseEq
+        visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 1
+      } else if (jornada === 2) {
+        localIdx = esSegundo ? baseEq + 1 : baseEq
+        visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 2
+      } else {
+        localIdx = esSegundo ? baseEq + 1 : baseEq + 3
+        visitanteIdx = esSegundo ? baseEq + 2 : baseEq
+      }
+      filas.push({
+        jornada,
+        fecha: `Jornada ${jornada} · Orden ${i + 1}`,
+        hora: '',
+        grupo,
+        localIdx,
+        visitanteIdx,
+      })
+    }
+  }
+  return filas
+})()
+
+// Estructura cronológica predefinida para Eurocopa (24 equipos / 6 grupos):
+// Reordena o sustituye estas filas cuando tengas el calendario oficial definitivo.
+const CRONOLOGIA_EUROCOPA_BASE: Array<{
+  jornada: 1 | 2 | 3
+  fecha: string
+  hora: string
+  grupo: string
+  localIdx: number
+  visitanteIdx: number
+}> = (() => {
+  const filas: Array<{
+    jornada: 1 | 2 | 3
+    fecha: string
+    hora: string
+    grupo: string
+    localIdx: number
+    visitanteIdx: number
+  }> = []
+  const numGrupos = 6
+  const partidosPorJornada = 12
+  for (const jornada of [1, 2, 3] as const) {
+    for (let i = 0; i < partidosPorJornada; i++) {
+      const grupoIdx = i % numGrupos
+      const grupo = String.fromCharCode(65 + grupoIdx)
+      const baseEq = grupoIdx * 4
+      const esSegundo = Math.floor(i / numGrupos) === 1
+      let localIdx = baseEq
+      let visitanteIdx = baseEq + 1
+      if (jornada === 1) {
+        localIdx = esSegundo ? baseEq + 2 : baseEq
+        visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 1
+      } else if (jornada === 2) {
+        localIdx = esSegundo ? baseEq + 1 : baseEq
+        visitanteIdx = esSegundo ? baseEq + 3 : baseEq + 2
+      } else {
+        localIdx = esSegundo ? baseEq + 1 : baseEq + 3
+        visitanteIdx = esSegundo ? baseEq + 2 : baseEq
+      }
+      filas.push({
+        jornada,
+        fecha: `Jornada ${jornada} · Orden ${i + 1}`,
+        hora: '',
+        grupo,
+        localIdx,
+        visitanteIdx,
+      })
+    }
+  }
+  return filas
+})()
+
+export function obtenerPartidosIniciales(
+  config: ConfiguracionTorneo
+): PartidoPlantilla[] {
+  const selecciones = obtenerSeleccionesPorConfig(config)
+
+  if (config.modo === 'mundial') {
+    return construirListaCronologicaPorJornadas(
+      config.numSelecciones,
+      config.numGrupos,
+      selecciones,
+      CRONOLOGIA_MUNDIAL_BASE
+    )
+  }
+
+  if (config.modo === 'eurocopa') {
+    return construirListaCronologicaPorJornadas(
+      config.numSelecciones,
+      config.numGrupos,
+      selecciones,
+      CRONOLOGIA_EUROCOPA_BASE
+    )
+  }
+
+  return construirListaCronologicaPorJornadas(
+    config.numSelecciones,
+    config.numGrupos,
+    selecciones
+  )
 }
 
 export function calcularSignoDesdeMarcador(
