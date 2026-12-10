@@ -122,8 +122,8 @@ export const PUNTOS_POR_DEFECTO = {
   bonusMasSignos: 10,
 } as const
 
-export function crearListaHuecos(prefijo: string, cantidad: number): string[] {
-  return Array.from({ length: cantidad }, (_, i) => `${prefijo} ${i + 1}`)
+export function crearListaHuecos(_prefijo: string, cantidad: number): string[] {
+  return Array.from({ length: cantidad }, () => '')
 }
 
 export const CONFIG_EUROCOPA_DEFECTO: ConfiguracionEurocopa = {
@@ -145,20 +145,14 @@ export function obtenerSeleccionesPorConfig(
 ): string[] {
   const total = Math.max(2, config.numSelecciones || 24)
   const base = Array.isArray(config.selecciones) ? config.selecciones : []
-  return Array.from({ length: total }, (_, i) => {
-    const val = base[i]?.trim()
-    return val ? val : `Selección ${i + 1}`
-  })
+  return Array.from({ length: total }, (_, i) => base[i] ?? '')
 }
 
 export function obtenerGoleadoresPorConfig(
   config: ConfiguracionEurocopa
 ): string[] {
   const base = Array.isArray(config.goleadores) ? config.goleadores : []
-  return Array.from({ length: 16 }, (_, i) => {
-    const val = base[i]?.trim()
-    return val ? val : `Jugador ${i + 1}`
-  })
+  return Array.from({ length: 16 }, (_, i) => base[i] ?? '')
 }
 
 // Orden cronológico predefinido para Eurocopa (6 grupos A-F, 12 partidos por jornada).
@@ -199,9 +193,8 @@ export function obtenerPartidosIniciales(
         fecha: `Jornada ${jornada} · Partido ${orden}`,
         hora: '',
         grupo,
-        local: selecciones[localIdx] ?? `Selección ${localIdx + 1}`,
-        visitante:
-          selecciones[visitanteIdx] ?? `Selección ${visitanteIdx + 1}`,
+        local: selecciones[localIdx] ?? '',
+        visitante: selecciones[visitanteIdx] ?? '',
       })
     }
   }
