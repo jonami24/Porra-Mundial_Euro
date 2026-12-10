@@ -155,8 +155,22 @@ export function obtenerGoleadoresPorConfig(
   return Array.from({ length: 16 }, (_, i) => base[i] ?? '')
 }
 
-// Orden cronológico predefinido para Eurocopa (6 grupos A-F, 12 partidos por jornada).
-// Ajústalo o rellénalo cuando tengas el calendario oficial.
+export function obtenerSeleccionesActivas(
+  config: ConfiguracionEurocopa
+): string[] {
+  return obtenerSeleccionesPorConfig(config)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+export function obtenerGoleadoresActivos(
+  config: ConfiguracionEurocopa
+): string[] {
+  return obtenerGoleadoresPorConfig(config)
+    .map((g) => g.trim())
+    .filter(Boolean)
+}
+
 export function obtenerPartidosIniciales(
   config: ConfiguracionEurocopa
 ): PartidoPlantilla[] {
