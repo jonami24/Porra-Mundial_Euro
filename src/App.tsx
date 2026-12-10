@@ -1439,38 +1439,39 @@ export function App() {
         </div>
 
         {menuAbierto && (
-          <div className="md:hidden border-t border-white/10 bg-[#0f1319]">
-            <div className="max-w-md mx-auto px-4 py-3 grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => navegar('participantes')}
-                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-              >
-                Participantes
-              </button>
-              <button
-                type="button"
-                onClick={() => navegar('pagos')}
-                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-emerald-300 text-left cursor-pointer"
-              >
-                Pagos
-              </button>
-              <button
-                type="button"
-                onClick={() => navegar('admin', 'calendario')}
-                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
-              >
-                Calendario y Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => navegar('admin', 'usuarios')}
-                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-              >
-                Usuarios y Plazo
-              </button>
-            </div>
-          </div>
+          <nav
+            aria-label="Menú desplegable"
+            className="md:hidden border-t border-white/10 bg-[#0f1319] divide-y divide-white/10"
+          >
+            <button
+              type="button"
+              onClick={() => navegar('participantes')}
+              className="w-full max-w-md mx-auto px-5 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/5 text-left block cursor-pointer"
+            >
+              Participantes
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('pagos')}
+              className="w-full max-w-md mx-auto px-5 py-3 text-xs font-semibold text-emerald-300 hover:bg-white/5 text-left block cursor-pointer"
+            >
+              Pagos
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('admin', 'calendario')}
+              className="w-full max-w-md mx-auto px-5 py-3 text-xs font-semibold text-orange-300 hover:bg-white/5 text-left block cursor-pointer"
+            >
+              Administración
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('admin', 'usuarios')}
+              className="w-full max-w-md mx-auto px-5 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/5 text-left block cursor-pointer"
+            >
+              Usuarios y Plazo
+            </button>
+          </nav>
         )}
       </header>
 
@@ -2700,7 +2701,6 @@ export function App() {
                   ['calendario', 'Calendario'],
                   ['resultados', 'Resultados'],
                   ['plantilla', 'Equipos y Goleadores'],
-                  ['usuarios', 'Usuarios y Plazo'],
                 ] as const
               ).map(([id, etiqueta]) => (
                 <button
