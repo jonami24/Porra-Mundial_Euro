@@ -476,7 +476,7 @@ export function App() {
         ...prev,
         selecciones: copia,
       }
-      if (anterior && nuevoNombre.trim()) {
+      if (anterior && anterior.trim() && nuevoNombre.trim()) {
         setPartidos((prevPartidos) =>
           prevPartidos.map((part) => ({
             ...part,
@@ -3455,10 +3455,11 @@ export function App() {
                         </span>
                         <input
                           type="text"
-                          value={sel}
+                          value={sel ?? ''}
                           onChange={(e) =>
                             actualizarNombreSeleccionAdmin(idx, e.target.value)
                           }
+                          placeholder="Escribe selección..."
                           className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
                         />
                       </div>
@@ -3481,10 +3482,11 @@ export function App() {
                         </span>
                         <input
                           type="text"
-                          value={jug}
+                          value={jug ?? ''}
                           onChange={(e) =>
                             actualizarNombreGoleadorAdmin(idx, e.target.value)
                           }
+                          placeholder="Escribe goleador..."
                           className="w-full px-2.5 py-1.5 rounded-lg border bg-[#14181f] border-white/10"
                         />
                       </div>
