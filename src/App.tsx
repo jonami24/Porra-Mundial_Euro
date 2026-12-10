@@ -7,9 +7,6 @@ import {
   Home,
   Lock,
   Unlock,
-  Users,
-  Calendar,
-  RotateCcw,
   KeyRound,
   LogOut,
   CheckCircle2,
@@ -21,6 +18,8 @@ import {
   User,
   X,
   Menu,
+  Calendar,
+  Wallet,
 } from 'lucide-react'
 import {
   PUNTOS_POR_DEFECTO,
@@ -53,6 +52,7 @@ type SeccionApp =
   | 'extras'
   | 'clasificacion'
   | 'participantes'
+  | 'pagos'
   | 'admin'
 
 type TabPanelAdmin = 'usuarios' | 'torneo' | 'plantilla' | 'resultados'
@@ -189,6 +189,7 @@ function cargarEstadoGuardado(): EstadoGuardado | null {
               typeof p.activado === 'boolean'
                 ? p.activado
                 : Boolean(p.aprobado && p.password),
+            pagado: Boolean(p.pagado),
             codigoActivacion: p.codigoActivacion ?? '',
             codigoRecuperacion: p.codigoRecuperacion ?? '',
             pronostico: normalizarFicha(p.pronostico, config),
@@ -294,6 +295,11 @@ export function App() {
 
   const solicitudesPendientesCount = useMemo(
     () => participantes.filter((p) => !p.aprobado || !p.activado).length,
+    [participantes]
+  )
+
+  const pagadosCount = useMemo(
+    () => participantes.filter((p) => Boolean(p.pagado)).length,
     [participantes]
   )
 
@@ -586,6 +592,7 @@ export function App() {
       password: '',
       aprobado: false,
       activado: false,
+      pagado: false,
       codigoActivacion: '',
       codigoRecuperacion: '',
       enviado: false,
@@ -777,6 +784,12 @@ export function App() {
       setSolicitudPendienteId('')
       window.localStorage.removeItem(SOLICITUD_LOCAL_KEY)
     }
+  }
+
+  const alternarEstadoPago = (id: string) => {
+    setParticipantes((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, pagado: !p.pagado } : p))
+    )
   }
 
   const actualizarPronosticoPartidoForm = (
@@ -1014,32 +1027,6 @@ export function App() {
         [jugador]: limpio,
       },
     }))
-  }
-
-  const limpiarDatos = () => {
-    setParticipantes([])
-    setJugadorSeleccionadoId('')
-    setUsuarioActivoId('')
-    setSolicitudPendienteId('')
-    window.localStorage.removeItem(SOLICITUD_LOCAL_KEY)
-    setPartidos(obtenerPartidosIniciales(configTorneo))
-    setFichaForm(crearFichaVacia(configTorneo))
-    setResultadosOficiales(crearResultadosOficialesVacios(configTorneo))
-  }
-
-  const resetearTodo = () => {
-    window.localStorage.removeItem(STORAGE_KEY)
-    window.localStorage.removeItem(SOLICITUD_LOCAL_KEY)
-    const base = PREAJUSTES_TORNEO.mundial
-    setConfigTorneo(base)
-    setPlazoCerrado(false)
-    setParticipantes([])
-    setJugadorSeleccionadoId('')
-    setUsuarioActivoId('')
-    setSolicitudPendienteId('')
-    setPartidos(obtenerPartidosIniciales(base))
-    setFichaForm(crearFichaVacia(base))
-    setResultadosOficiales(crearResultadosOficialesVacios(base))
   }
 
   const calcularDesgloseBase = (
@@ -1369,6 +1356,11 @@ export function App() {
       etiqueta: 'Participantes',
       subtitulo: 'Fichas y tabla diaria',
     },
+    {
+      id: 'pagos',
+      etiqueta: 'Pagos',
+      subtitulo: 'Estado de pago de participantes',
+    },
   ]
 
   const esBloquePronostico = bloquesPronostico.some((b) => b.id === seccion)
@@ -1510,75 +1502,36 @@ export function App() {
 
         {menuAbierto && (
           <div className="md:hidden border-t border-white/10 bg-[#0f1319]">
-            <div className="max-w-md mx-auto px-4 py-3 space-y-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400 mb-1.5">
-                  Pronóstico por bloques
-                </p>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {bloquesPronostico.map((item) => {
-                    const activa = seccion === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => navegar(item.id)}
-                        className="w-full px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-2 cursor-pointer"
-                        style={{
-                          backgroundColor: activa
-                            ? 'rgba(234, 88, 12, 0.22)'
-                            : '#14181f',
-                          borderColor: activa
-                            ? 'rgba(249, 115, 22, 0.5)'
-                            : 'rgba(255, 255, 255, 0.08)',
-                        }}
-                      >
-                        <span className="text-xs font-bold text-white">
-                          {item.etiqueta}
-                        </span>
-                        <span className="text-[11px] text-zinc-400 truncate">
-                          {item.subtitulo}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  Porra y administración
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => navegar('participantes')}
-                    className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-                  >
-                    Participantes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navegar('admin', 'resultados')}
-                    className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
-                  >
-                    Gestión de la porra
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navegar('admin', 'usuarios')}
-                    className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-                  >
-                    Usuarios y Plazo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navegar('admin', 'plantilla')}
-                    className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
-                  >
-                    Equipos y Goleadores
-                  </button>
-                </div>
+            <div className="max-w-md mx-auto px-4 py-3">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navegar('participantes')}
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
+                >
+                  Participantes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navegar('admin', 'usuarios')}
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-left cursor-pointer"
+                >
+                  Usuarios y Plazo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navegar('admin', 'resultados')}
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-orange-300 text-left cursor-pointer"
+                >
+                  Gestión de la porra
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navegar('pagos')}
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 text-emerald-300 text-left cursor-pointer"
+                >
+                  Pagos
+                </button>
               </div>
             </div>
           </div>
@@ -1714,6 +1667,74 @@ export function App() {
               </div>
             </section>
           </div>
+        )}
+
+        {seccion === 'pagos' && (
+          <section className="rounded-2xl p-4 sm:p-6 bg-[#14181f] border border-white/10 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Wallet className="w-5 h-5 text-emerald-400" />
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold">Pagos</h2>
+                  <p className="text-xs text-zinc-400">
+                    Pulsa en el estado de cada participante para marcarlo como
+                    Pagado o No pagado.
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#0f1319] border border-white/10 text-emerald-300">
+                {pagadosCount} / {participantes.length} pagados
+              </span>
+            </div>
+
+            {participantes.length === 0 ? (
+              <p className="text-sm text-zinc-400">
+                Todavía no hay participantes registrados en la porra.
+              </p>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {participantes.map((p) => {
+                  const estaPagado = Boolean(p.pagado)
+                  return (
+                    <div
+                      key={p.id}
+                      className="p-3.5 rounded-xl bg-[#0f1319] border border-white/10 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-white truncate">
+                          {p.nombre}
+                        </p>
+                        <p className="text-[11px] text-zinc-400">
+                          {p.activado && p.aprobado
+                            ? p.enviado
+                              ? 'Ficha enviada'
+                              : 'Cuenta activa'
+                            : 'Pendiente de activación'}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => alternarEstadoPago(p.id)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer shrink-0"
+                        style={{
+                          backgroundColor: estaPagado
+                            ? 'rgba(16, 185, 129, 0.16)'
+                            : 'rgba(239, 68, 68, 0.14)',
+                          borderColor: estaPagado
+                            ? 'rgba(16, 185, 129, 0.45)'
+                            : 'rgba(239, 68, 68, 0.4)',
+                          color: estaPagado ? '#6ee7b7' : '#fca5a5',
+                        }}
+                      >
+                        {estaPagado ? 'Pagado' : 'No pagado'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
         )}
 
         {seccion === 'partidos' && (
@@ -2942,34 +2963,6 @@ export function App() {
                   >
                     {plazoCerrado ? 'Reabrir plazo' : 'Cerrar plazo'}
                   </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#0f1319] border border-white/10">
-                  <div className="flex items-start gap-3">
-                    <Users className="w-5 h-5 mt-0.5 shrink-0 text-orange-400" />
-                    <div>
-                      <p className="font-semibold text-sm">Reinicio de datos</p>
-                      <p className="text-xs text-zinc-400">
-                        Vacía participantes/resultados o reinicia toda la
-                        plantilla.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={limpiarDatos}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 cursor-pointer"
-                    >
-                      Vaciar pronósticos
-                    </button>
-                    <button
-                      onClick={resetearTodo}
-                      className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181f] border border-white/10 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reiniciar plantilla</span>
-                    </button>
-                  </div>
                 </div>
               </div>
             )}

@@ -89,6 +89,7 @@ export interface Participante {
   usuario: string
   password: string
   aprobado: boolean
+  pagado?: boolean
   activado?: boolean
   codigoActivacion?: string
   codigoRecuperacion?: string
