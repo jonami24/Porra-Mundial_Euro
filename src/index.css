@@ -71,10 +71,11 @@ body::before {
   inset: 0;
   z-index: 0;
   background-image: url('/euro-logo.png');
+  background-attachment: fixed;
   background-position: center;
   background-repeat: no-repeat;
-  background-size: min(62vw, 540px) auto;
-  opacity: 0.05;
+  background-size: min(75vw, 460px) auto;
+  opacity: 0.16;
   pointer-events: none;
 }
 
@@ -88,7 +89,7 @@ body::before {
 }
 
 .bg-zinc-900\/80 {
-  background-color: rgba(17, 27, 46, 0.92);
+  background-color: rgba(17, 27, 46, 0.84);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }

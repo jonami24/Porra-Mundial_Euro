@@ -1766,7 +1766,12 @@ export function App() {
             <section className="rounded-2xl p-5 bg-zinc-900/80 border border-zinc-800 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 truncate">
-                  <Trophy className="w-3.5 h-3.5 shrink-0" />
+                  <img
+                    src="/euro-logo.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="h-10 w-10 shrink-0 object-contain"
+                  />
                   <span className="truncate">{configTorneo.nombreTorneo}</span>
                 </span>
                 <span
