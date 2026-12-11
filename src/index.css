@@ -45,9 +45,35 @@
 }
 
 body {
-  background-color: var(--bg-app);
+  background-color: #0b1120;
+  background-image:
+    radial-gradient(
+      ellipse 78% 54% at 50% 0%,
+      rgba(37, 99, 235, 0.22),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 58% 42% at 50% 0%,
+      rgba(56, 189, 248, 0.12),
+      transparent 74%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 960' fill='none'%3E%3Cg stroke='%2338BDF8' stroke-width='2'%3E%3Cpath d='M0 110h250l110 110h220l110-110h300l100 100h350M0 430h180l100-100h220l100 100h260l100-100h260l100 100h120M0 760h300l120-120h230l120 120h300l110-110h260'/%3E%3Cpath d='M210 0v150l120 120v180l-90 90v250M690 0v170l-100 100v190l110 110v220M1120 0v130l-110 110v180l100 100v220'/%3E%3C/g%3E%3Cg transform='translate(670 365)' stroke='%2338BDF8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M35 10h90v28c0 38-20 62-45 62S35 76 35 38V10Z'/%3E%3Cpath d='M35 24H12v18c0 27 17 42 39 44m74-62h23v18c0 27-17 42-39 44M80 100v28m-31 18h62m-53-18h44'/%3E%3C/g%3E%3C/svg%3E");
+  background-attachment: fixed, fixed, fixed;
+  background-position: center top, center top, center center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-size: 100% 720px, 100% 680px, cover;
   color: var(--text-main);
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#root > .min-h-screen.bg-zinc-950 {
+  background-color: transparent;
+}
+
+.bg-zinc-900\/80 {
+  background-color: rgba(17, 27, 46, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 html,
