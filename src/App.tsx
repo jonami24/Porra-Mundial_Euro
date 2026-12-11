@@ -1916,24 +1916,31 @@ export function App() {
             Octavos (16 plazas · {PUNTOS_POR_DEFECTO.octavos} pts x acierto)
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {fichaForm.eliminatorias.octavos.map((val, idx) => (
-              <select
-                key={`8vos_${idx}`}
-                disabled={!puedeEditarFicha}
-                value={val}
-                onChange={(e) =>
-                  actualizarListaEliminatoria('octavos', idx, e.target.value)
-                }
-                className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
-              >
-                <option value="">Octavos {idx + 1}...</option>
-                {seleccionesTorneo.map((sel) => (
-                  <option key={sel} value={sel}>
-                    {sel}
-                  </option>
-                ))}
-              </select>
-            ))}
+            {fichaForm.eliminatorias.octavos.map((val, idx) => {
+              const disponibles = opcionesSinDuplicados(
+                seleccionesTorneo,
+                fichaForm.eliminatorias.octavos,
+                idx
+              )
+              return (
+                <select
+                  key={`8vos_${idx}`}
+                  disabled={!puedeEditarFicha}
+                  value={val}
+                  onChange={(e) =>
+                    actualizarListaEliminatoria('octavos', idx, e.target.value)
+                  }
+                  className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
+                >
+                  <option value="">Octavos {idx + 1}...</option>
+                  {disponibles.map((sel) => (
+                    <option key={sel} value={sel}>
+                      {sel}
+                    </option>
+                  ))}
+                </select>
+              )
+            })}
           </div>
         </div>
 
@@ -1943,24 +1950,31 @@ export function App() {
               Cuartos (8 plazas · {PUNTOS_POR_DEFECTO.cuartos} pts)
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              {fichaForm.eliminatorias.cuartos.map((val, idx) => (
-                <select
-                  key={`4tos_${idx}`}
-                  disabled={!puedeEditarFicha}
-                  value={val}
-                  onChange={(e) =>
-                    actualizarListaEliminatoria('cuartos', idx, e.target.value)
-                  }
-                  className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
-                >
-                  <option value="">Cuartos {idx + 1}...</option>
-                  {seleccionesTorneo.map((sel) => (
-                    <option key={sel} value={sel}>
-                      {sel}
-                    </option>
-                  ))}
-                </select>
-              ))}
+              {fichaForm.eliminatorias.cuartos.map((val, idx) => {
+                const disponibles = opcionesSinDuplicados(
+                  seleccionesTorneo,
+                  fichaForm.eliminatorias.cuartos,
+                  idx
+                )
+                return (
+                  <select
+                    key={`4tos_${idx}`}
+                    disabled={!puedeEditarFicha}
+                    value={val}
+                    onChange={(e) =>
+                      actualizarListaEliminatoria('cuartos', idx, e.target.value)
+                    }
+                    className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
+                  >
+                    <option value="">Cuartos {idx + 1}...</option>
+                    {disponibles.map((sel) => (
+                      <option key={sel} value={sel}>
+                        {sel}
+                      </option>
+                    ))}
+                  </select>
+                )
+              })}
             </div>
           </div>
 
@@ -1969,28 +1983,35 @@ export function App() {
               Semifinales (4 plazas · {PUNTOS_POR_DEFECTO.semifinales} pts)
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              {fichaForm.eliminatorias.semifinales.map((val, idx) => (
-                <select
-                  key={`semi_${idx}`}
-                  disabled={!puedeEditarFicha}
-                  value={val}
-                  onChange={(e) =>
-                    actualizarListaEliminatoria(
-                      'semifinales',
-                      idx,
-                      e.target.value
-                    )
-                  }
-                  className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
-                >
-                  <option value="">Semifinal {idx + 1}...</option>
-                  {seleccionesTorneo.map((sel) => (
-                    <option key={sel} value={sel}>
-                      {sel}
-                    </option>
-                  ))}
-                </select>
-              ))}
+              {fichaForm.eliminatorias.semifinales.map((val, idx) => {
+                const disponibles = opcionesSinDuplicados(
+                  seleccionesTorneo,
+                  fichaForm.eliminatorias.semifinales,
+                  idx
+                )
+                return (
+                  <select
+                    key={`semi_${idx}`}
+                    disabled={!puedeEditarFicha}
+                    value={val}
+                    onChange={(e) =>
+                      actualizarListaEliminatoria(
+                        'semifinales',
+                        idx,
+                        e.target.value
+                      )
+                    }
+                    className="px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
+                  >
+                    <option value="">Semifinal {idx + 1}...</option>
+                    {disponibles.map((sel) => (
+                      <option key={sel} value={sel}>
+                        {sel}
+                      </option>
+                    ))}
+                  </select>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -2015,7 +2036,14 @@ export function App() {
               className="w-full px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                [
+                  fichaForm.eliminatorias.tercero,
+                  fichaForm.eliminatorias.cuarto,
+                ],
+                0
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
@@ -2042,7 +2070,14 @@ export function App() {
               className="w-full px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                [
+                  fichaForm.eliminatorias.tercero,
+                  fichaForm.eliminatorias.cuarto,
+                ],
+                1
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
@@ -2072,7 +2107,11 @@ export function App() {
               className="w-full px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                fichaForm.eliminatorias.finalistas,
+                0
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
@@ -2102,7 +2141,11 @@ export function App() {
               className="w-full px-2 py-1.5 rounded-lg border bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                fichaForm.eliminatorias.finalistas,
+                1
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
@@ -2112,7 +2155,7 @@ export function App() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
+          <div className="p-3.5 rounded-xl bg-zinc-950 border border-orange-500/40 space-y-1">
             <label className="font-bold text-orange-400">
               CAMPEÓN (+{PUNTOS_POR_DEFECTO.campeon} pts)
             </label>
@@ -2131,7 +2174,14 @@ export function App() {
               className="w-full px-3 py-2 rounded-xl border text-sm bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona campeón...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                [
+                  fichaForm.eliminatorias.campeon,
+                  fichaForm.eliminatorias.subcampeon,
+                ],
+                0
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
@@ -2158,7 +2208,14 @@ export function App() {
               className="w-full px-3 py-2 rounded-xl border text-sm bg-zinc-900 border-zinc-700 disabled:opacity-50"
             >
               <option value="">Selecciona subcampeón...</option>
-              {seleccionesTorneo.map((sel) => (
+              {opcionesSinDuplicados(
+                seleccionesTorneo,
+                [
+                  fichaForm.eliminatorias.campeon,
+                  fichaForm.eliminatorias.subcampeon,
+                ],
+                1
+              ).map((sel) => (
                 <option key={sel} value={sel}>
                   {sel}
                 </option>
