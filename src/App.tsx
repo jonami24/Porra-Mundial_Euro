@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { supabase } from './supabaseClient'
 import {
   Trophy,
   ListOrdered,
@@ -100,7 +101,31 @@ interface DesglosePuntuacion {
 
 const STORAGE_KEY = 'porra_eurocopa_v2'
 const SOLICITUD_LOCAL_KEY = 'porra_eurocopa_solicitud_id'
+const SESSION_STORAGE_KEY = 'porra_eurocopa_sesion'
+const REMOTE_STATE_ID = 'estado_principal'
 const ADMIN_PIN_DEFAULT = '2026'
+
+interface SesionGuardada {
+  usuarioActivoId: string
+  adminActivo: boolean
+}
+
+function cargarSesionGuardada(): SesionGuardada {
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return { usuarioActivoId: '', adminActivo: false }
+    const parsed = JSON.parse(raw) as Partial<SesionGuardada>
+    return {
+      usuarioActivoId:
+        typeof parsed.usuarioActivoId === 'string'
+          ? parsed.usuarioActivoId
+          : '',
+      adminActivo: parsed.adminActivo === true,
+    }
+  } catch {
+    return { usuarioActivoId: '', adminActivo: false }
+  }
+}
 
 function generarCodigo6(): string {
   return String(Math.floor(100000 + Math.random() * 900000))
@@ -182,58 +207,65 @@ function normalizarResultadosOficiales(
   }
 }
 
+function normalizarEstadoGuardado(
+  parsed: EstadoGuardado | null | undefined
+): EstadoGuardado | null {
+  if (!parsed) return null
+  const baseConfig: ConfiguracionEurocopa = {
+    ...CONFIG_EUROCOPA_DEFECTO,
+    ...(parsed.configTorneo ?? {}),
+    porcentajesPremios: {
+      ...PORCENTAJES_PREMIOS_DEFECTO,
+      ...(parsed.configTorneo?.porcentajesPremios ?? {}),
+    },
+  }
+  const gruposConfig = obtenerGruposConfig(baseConfig)
+  const config: ConfiguracionEurocopa = {
+    ...baseConfig,
+    gruposConfig,
+    selecciones: obtenerLetrasGrupos(baseConfig.numGrupos).flatMap(
+      (l) => gruposConfig[l] ?? ['', '', '', '']
+    ),
+  }
+  return {
+    configTorneo: config,
+    plazoCerrado: Boolean(parsed.plazoCerrado),
+    participantes: Array.isArray(parsed.participantes)
+      ? parsed.participantes.map((p, i) => ({
+          ...p,
+          usuario:
+            p.usuario ||
+            p.nombre.toLowerCase().replace(/\s+/g, '') ||
+            `user${i + 1}`,
+          password: p.password ?? '',
+          aprobado: typeof p.aprobado === 'boolean' ? p.aprobado : true,
+          activado:
+            typeof p.activado === 'boolean'
+              ? p.activado
+              : Boolean(p.aprobado && p.password),
+          pagado: Boolean(p.pagado),
+          codigoActivacion: p.codigoActivacion ?? '',
+          codigoRecuperacion: p.codigoRecuperacion ?? '',
+          pronostico: normalizarFicha(p.pronostico, config),
+        }))
+      : [],
+    partidos:
+      Array.isArray(parsed.partidos) && parsed.partidos.length === 36
+        ? parsed.partidos
+        : obtenerPartidosIniciales(config),
+    resultadosOficiales: normalizarResultadosOficiales(
+      parsed.resultadosOficiales,
+      config
+    ),
+  }
+}
+
 function cargarEstadoGuardado(): EstadoGuardado | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as EstadoGuardado
-    const baseConfig: ConfiguracionEurocopa = {
-      ...CONFIG_EUROCOPA_DEFECTO,
-      ...(parsed.configTorneo ?? {}),
-      porcentajesPremios: {
-        ...PORCENTAJES_PREMIOS_DEFECTO,
-        ...(parsed.configTorneo?.porcentajesPremios ?? {}),
-      },
-    }
-    const gruposConfig = obtenerGruposConfig(baseConfig)
-    const config: ConfiguracionEurocopa = {
-      ...baseConfig,
-      gruposConfig,
-      selecciones: obtenerLetrasGrupos(baseConfig.numGrupos).flatMap(
-        (l) => gruposConfig[l] ?? ['', '', '', '']
-      ),
-    }
-    return {
-      configTorneo: config,
-      plazoCerrado: Boolean(parsed.plazoCerrado),
-      participantes: Array.isArray(parsed.participantes)
-        ? parsed.participantes.map((p, i) => ({
-            ...p,
-            usuario:
-              p.usuario ||
-              p.nombre.toLowerCase().replace(/\s+/g, '') ||
-              `user${i + 1}`,
-            password: p.password ?? '',
-            aprobado: typeof p.aprobado === 'boolean' ? p.aprobado : true,
-            activado:
-              typeof p.activado === 'boolean'
-                ? p.activado
-                : Boolean(p.aprobado && p.password),
-            pagado: Boolean(p.pagado),
-            codigoActivacion: p.codigoActivacion ?? '',
-            codigoRecuperacion: p.codigoRecuperacion ?? '',
-            pronostico: normalizarFicha(p.pronostico, config),
-          }))
-        : [],
-      partidos:
-        Array.isArray(parsed.partidos) && parsed.partidos.length === 36
-          ? parsed.partidos
-          : obtenerPartidosIniciales(config),
-      resultadosOficiales: normalizarResultadosOficiales(
-        parsed.resultadosOficiales,
-        config
-      ),
-    }
+    return normalizarEstadoGuardado(parsed)
   } catch {
     return null
   }
@@ -273,6 +305,7 @@ const PANTALLAS_ADMIN: ReadonlyArray<{
 
 export function App() {
   const estadoInicial = useMemo(() => cargarEstadoGuardado(), [])
+  const sesionInicial = useMemo(() => cargarSesionGuardada(), [])
 
   const [pantalla, setPantalla] = useState<PantallaId>('inicio')
   const [subTabFicha, setSubTabFicha] = useState<SubTabFicha>('partidos')
@@ -282,7 +315,9 @@ export function App() {
   const [tabResultadosAdmin, setTabResultadosAdmin] =
     useState<TabResultadosAdmin>('partidos')
 
-  const [adminActivo, setAdminActivo] = useState<boolean>(false)
+  const [adminActivo, setAdminActivo] = useState<boolean>(
+    () => sesionInicial.adminActivo
+  )
   const [pinModalAbierto, setPinModalAbierto] = useState<boolean>(false)
   const [pinAdminActual, setPinAdminActual] =
     useState<string>(ADMIN_PIN_DEFAULT)
@@ -356,11 +391,19 @@ export function App() {
   const [infoModalAcceso, setInfoModalAcceso] = useState<string>('')
   const [codigoCopiadoId, setCodigoCopiadoId] = useState<string>('')
 
-  const [usuarioActivoId, setUsuarioActivoId] = useState<string>('')
+  const [usuarioActivoId, setUsuarioActivoId] = useState<string>(
+    () => sesionInicial.usuarioActivoId
+  )
   const [fichaForm, setFichaForm] = useState<FichaPronostico>(() =>
-    crearFichaVacia(estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO)
+    normalizarFicha(
+      estadoInicial?.participantes.find(
+        (participante) => participante.id === sesionInicial.usuarioActivoId
+      )?.pronostico,
+      estadoInicial?.configTorneo ?? CONFIG_EUROCOPA_DEFECTO
+    )
   )
   const [mensajeForm, setMensajeForm] = useState<string>('')
+  const [estadoSupabaseListo, setEstadoSupabaseListo] = useState(false)
 
   const participantesAprobados = useMemo(
     () => participantes.filter((p) => p.aprobado && p.activado),
@@ -482,6 +525,109 @@ export function App() {
       // Ignora fallos de almacenamiento local
     }
   }, [configTorneo, plazoCerrado, participantes, partidos, resultadosOficiales])
+
+  useEffect(() => {
+    try {
+      const sesion: SesionGuardada = { usuarioActivoId, adminActivo }
+      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sesion))
+    } catch (error) {
+      console.error('No se pudo guardar la sesión en localStorage.', error)
+    }
+  }, [usuarioActivoId, adminActivo])
+
+  useEffect(() => {
+    const clienteSupabase = supabase
+    if (!clienteSupabase) return
+
+    let cancelado = false
+    const cargarEstadoRemoto = async () => {
+      const { data, error } = await clienteSupabase
+        .from('porra_eurocopa_estado')
+        .select('estado')
+        .eq('id', REMOTE_STATE_ID)
+        .maybeSingle()
+
+      if (error) {
+        console.error('No se pudo cargar el estado desde Supabase.', error)
+        return
+      }
+      if (cancelado) return
+
+      if (data?.estado) {
+        try {
+          const estadoRemoto = normalizarEstadoGuardado(
+            data.estado as EstadoGuardado
+          )
+          if (!estadoRemoto) {
+            console.error('El estado remoto de Supabase no tiene un formato válido.')
+          } else {
+            setConfigTorneo(estadoRemoto.configTorneo)
+            setBorradorGrupos(obtenerGruposConfig(estadoRemoto.configTorneo))
+            setBorradorGoleadores(
+              obtenerGoleadoresPorConfig(estadoRemoto.configTorneo)
+            )
+            setPlazoCerrado(estadoRemoto.plazoCerrado)
+            setParticipantes(estadoRemoto.participantes)
+            setPartidos(estadoRemoto.partidos)
+            setResultadosOficiales(estadoRemoto.resultadosOficiales)
+            const participanteActivo = estadoRemoto.participantes.find(
+              (participante) =>
+                participante.id === sesionInicial.usuarioActivoId
+            )
+            if (participanteActivo) {
+              setFichaForm(
+                normalizarFicha(
+                  participanteActivo.pronostico,
+                  estadoRemoto.configTorneo
+                )
+              )
+            }
+          }
+        } catch (error) {
+          console.error('No se pudo interpretar el estado de Supabase.', error)
+        }
+      }
+      setEstadoSupabaseListo(true)
+    }
+
+    void cargarEstadoRemoto()
+    return () => {
+      cancelado = true
+    }
+  }, [sesionInicial])
+
+  useEffect(() => {
+    const clienteSupabase = supabase
+    if (!clienteSupabase || !estadoSupabaseListo) return
+
+    const payload: EstadoGuardado = {
+      configTorneo,
+      plazoCerrado,
+      participantes,
+      partidos,
+      resultadosOficiales,
+    }
+    const guardarEstadoRemoto = async () => {
+      const { error } = await clienteSupabase
+        .from('porra_eurocopa_estado')
+        .upsert(
+          { id: REMOTE_STATE_ID, estado: payload },
+          { onConflict: 'id' }
+        )
+
+      if (error) {
+        console.error('No se pudo guardar el estado en Supabase.', error)
+      }
+    }
+    void guardarEstadoRemoto()
+  }, [
+    configTorneo,
+    estadoSupabaseListo,
+    participantes,
+    partidos,
+    plazoCerrado,
+    resultadosOficiales,
+  ])
 
   useEffect(() => {
     if (participantesAprobados.length > 0 && !jugadorSeleccionadoId) {
