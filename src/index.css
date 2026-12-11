@@ -2,28 +2,46 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-zinc-950: #0b1120;
+  --color-zinc-900: #111b2e;
+  --color-zinc-800: #1e293b;
+  --color-zinc-700: #334155;
+  --color-zinc-600: #475569;
+  --color-zinc-500: #64748b;
+  --color-zinc-400: #94a3b8;
+  --color-zinc-300: #cbd5e1;
+  --color-zinc-200: #e2e8f0;
+  --color-zinc-100: #f1f5f9;
+  --color-orange-300: #7dd3fc;
+  --color-orange-400: #38bdf8;
+  --color-orange-500: #38bdf8;
+  --color-orange-600: #2563eb;
+  --color-orange-700: #1d4ed8;
+}
+
 :root {
-  --bg-app: #f4f7f5;
-  --bg-card: #ffffff;
-  --bg-subtle: #eaf3ed;
-  --text-main: #0f2419;
-  --text-muted: #4b6557;
-  --accent: #15803d;
-  --accent-hover: #166534;
-  --accent-soft: #dcfce7;
-  --border-color: #d1e2d7;
+  --bg-app: #0b1120;
+  --bg-card: #111b2e;
+  --bg-subtle: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --border-color: #1e293b;
 }
 
 .dark {
-  --bg-app: #070709;
-  --bg-card: #111116;
-  --bg-subtle: #19131c;
-  --text-main: #f8fafc;
-  --text-muted: #a1a1aa;
-  --accent: #ec4899;
-  --accent-hover: #db2777;
-  --accent-soft: #2a1022;
-  --border-color: #27272a;
+  --bg-app: #0b1120;
+  --bg-card: #111b2e;
+  --bg-subtle: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --border-color: #1e293b;
 }
 
 body {

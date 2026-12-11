@@ -636,6 +636,11 @@ export function App() {
   }, [participantesAprobados, jugadorSeleccionadoId])
 
   const irA = (destino: PantallaId) => {
+    if (destino === 'ficha' && adminActivo && !usuarioActivo) {
+      setPantalla('inicio')
+      return
+    }
+
     const esRutaAdmin = destino.startsWith('admin-')
     if (esRutaAdmin && !adminActivo) {
       setPinInput('')
@@ -1013,9 +1018,17 @@ export function App() {
   }
 
   const eliminarParticipanteAdmin = (id: string) => {
+    const participante = participantes.find((p) => p.id === id)
+    const nombreParticipante = participante ? ` (${participante.nombre})` : ''
+    const confirmado = window.confirm(
+      `Vas a eliminar esta cuenta, ¿estás seguro?${nombreParticipante}`
+    )
+    if (!confirmado) return
+
     setParticipantes((prev) => prev.filter((p) => p.id !== id))
     if (usuarioActivoId === id) {
       setUsuarioActivoId('')
+      setPantalla('inicio')
     }
     if (solicitudPendienteId === id) {
       setSolicitudPendienteId('')
@@ -1543,6 +1556,7 @@ export function App() {
 
   // Sin sesión iniciada (ni jugador ni admin), el modal de entrada es obligatorio (no hay modo mirar)
   const mostrarGateInicial = !usuarioNombre
+  const mostrarMiFicha = !adminActivo || Boolean(usuarioActivo)
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 antialiased pt-[env(safe-area-inset-top)]">
@@ -1674,7 +1688,13 @@ export function App() {
                   <Trophy className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{configTorneo.nombreTorneo}</span>
                 </span>
-                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-950 text-zinc-300 border border-zinc-800 shrink-0">
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border shrink-0 ${
+                    plazoCerrado
+                      ? 'bg-zinc-950 text-zinc-300 border-zinc-800'
+                      : 'bg-sky-400/10 text-sky-400 border-sky-400/20'
+                  }`}
+                >
                   {plazoCerrado ? 'Plazo cerrado' : 'Plazo abierto'}
                 </span>
               </div>
@@ -1726,18 +1746,28 @@ export function App() {
                   <button
                     type="button"
                     onClick={salirDeAdminAModoJugador}
-                    className="py-3 px-3 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-3 px-3 rounded-xl text-xs font-bold bg-orange-600 hover:bg-blue-700 text-white flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <User className="w-4 h-4" />
                     <span>Salir a Modo Jugador</span>
                   </button>
+                  {usuarioActivo && (
+                    <button
+                      type="button"
+                      onClick={() => irA('ficha')}
+                      className="col-span-2 w-full py-3 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-blue-700 text-white transition cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <ClipboardList className="w-4 h-4" />
+                      <span>Rellenar Mi Ficha</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => irA('ficha')}
-                    className="w-full py-3 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-orange-500 text-white transition cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full py-3 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-blue-700 text-white transition cursor-pointer flex items-center justify-center gap-2"
                   >
                     <ClipboardList className="w-4 h-4" />
                     <span>Rellenar Mi Ficha</span>
@@ -1824,7 +1854,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={guardarPronosticoCompleto}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-orange-600 hover:bg-orange-500 text-white flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-orange-600 hover:bg-blue-700 text-white flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Guardar Ficha</span>
@@ -2570,7 +2600,7 @@ export function App() {
               <button
                 type="button"
                 onClick={guardarPronosticoCompleto}
-                className="w-full py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-orange-500 text-white transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-orange-600 hover:bg-blue-700 text-white transition cursor-pointer flex items-center justify-center gap-2"
               >
                 <Save className="w-4 h-4" />
                 <span>Guardar Mi Ficha Completa</span>
@@ -2939,7 +2969,7 @@ export function App() {
               <button
                 type="button"
                 onClick={guardarGruposYGoleadoresAdmin}
-                className="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-orange-600 hover:bg-blue-700 text-white cursor-pointer flex items-center gap-1.5"
               >
                 <Save className="w-4 h-4" />
                 <span>Guardar Grupos y Actualizar Calendario</span>
@@ -3958,11 +3988,13 @@ export function App() {
 
       {/* Barra de navegación inferior fija */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur-md"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 backdrop-blur-md"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="mx-auto flex w-full max-w-md md:max-w-5xl justify-around px-2 py-2">
-          {PANTALLAS_PRINCIPALES.map((p) => {
+          {PANTALLAS_PRINCIPALES.filter(
+            (p) => p.id !== 'ficha' || mostrarMiFicha
+          ).map((p) => {
             const activo = pantalla === p.id
             return (
               <button
@@ -3972,7 +4004,7 @@ export function App() {
                 aria-label={p.titulo}
                 className={`flex flex-1 flex-col items-center gap-1 py-1 text-xs font-medium transition cursor-pointer ${
                   activo
-                    ? 'text-orange-400'
+                    ? 'text-blue-600'
                     : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
@@ -3988,7 +4020,7 @@ export function App() {
 
       {/* Modal de acceso obligatorio (SIN opción de entrar sin cuenta) */}
       {mostrarGateInicial && (
-        <div className="fixed inset-0 z-40 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-40 bg-[#0B1120]/90 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl p-6 bg-zinc-900 border border-zinc-800 space-y-4">
             <div className="flex items-center gap-2">
               <Trophy className="w-5 h-5 text-orange-400" />
@@ -4073,7 +4105,7 @@ export function App() {
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer"
                 >
                   Iniciar sesión como Jugador
                 </button>
@@ -4091,7 +4123,7 @@ export function App() {
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer"
                 >
                   Solicitar entrar en la porra
                 </button>
@@ -4132,7 +4164,7 @@ export function App() {
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer"
                 >
                   Activar mi cuenta
                 </button>
@@ -4171,7 +4203,7 @@ export function App() {
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer"
                 >
                   Guardar nueva contraseña
                 </button>
@@ -4198,7 +4230,7 @@ export function App() {
 
       {/* Modal PIN de Administrador */}
       {pinModalAbierto && !adminActivo && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B1120]/90 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
               <Lock className="h-6 w-6" />
@@ -4255,7 +4287,7 @@ export function App() {
 
       {/* Modal Cambiar PIN de Administrador */}
       {cambiandoPin && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B1120]/90 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
             <h2 className="text-base font-bold text-white">
               Cambiar PIN de Administrador
