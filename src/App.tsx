@@ -102,6 +102,7 @@ interface DesglosePuntuacion {
 const STORAGE_KEY = 'porra_eurocopa_v2'
 const SOLICITUD_LOCAL_KEY = 'porra_eurocopa_solicitud_id'
 const SESSION_STORAGE_KEY = 'porra_eurocopa_sesion'
+const PIN_ADMIN_STORAGE_KEY = 'porra_eurocopa_pin_admin'
 const REMOTE_STATE_ID = 'estado_principal'
 const ADMIN_PIN_DEFAULT = '2026'
 
@@ -124,6 +125,14 @@ function cargarSesionGuardada(): SesionGuardada {
     }
   } catch {
     return { usuarioActivoId: '', adminActivo: false }
+  }
+}
+
+function cargarPinAdminGuardado(): string {
+  try {
+    return window.localStorage.getItem(PIN_ADMIN_STORAGE_KEY) || ADMIN_PIN_DEFAULT
+  } catch {
+    return ADMIN_PIN_DEFAULT
   }
 }
 
@@ -320,7 +329,7 @@ export function App() {
   )
   const [pinModalAbierto, setPinModalAbierto] = useState<boolean>(false)
   const [pinAdminActual, setPinAdminActual] =
-    useState<string>(ADMIN_PIN_DEFAULT)
+    useState<string>(() => cargarPinAdminGuardado())
   const [pinInput, setPinInput] = useState<string>('')
   const [pinError, setPinError] = useState<string>('')
   const [cambiandoPin, setCambiandoPin] = useState<boolean>(false)
@@ -555,8 +564,25 @@ export function App() {
 
       if (data?.estado) {
         try {
+          const estadoSupabase = data.estado as EstadoGuardado & {
+            pinAdminActual?: unknown
+          }
+          if (
+            typeof estadoSupabase.pinAdminActual === 'string' &&
+            estadoSupabase.pinAdminActual
+          ) {
+            setPinAdminActual(estadoSupabase.pinAdminActual)
+            try {
+              window.localStorage.setItem(
+                PIN_ADMIN_STORAGE_KEY,
+                estadoSupabase.pinAdminActual
+              )
+            } catch (error) {
+              console.error('No se pudo guardar el PIN en localStorage.', error)
+            }
+          }
           const estadoRemoto = normalizarEstadoGuardado(
-            data.estado as EstadoGuardado
+            estadoSupabase
           )
           if (!estadoRemoto) {
             console.error('El estado remoto de Supabase no tiene un formato válido.')
@@ -600,12 +626,13 @@ export function App() {
     const clienteSupabase = supabase
     if (!clienteSupabase || !estadoSupabaseListo) return
 
-    const payload: EstadoGuardado = {
+    const payload: EstadoGuardado & { pinAdminActual: string } = {
       configTorneo,
       plazoCerrado,
       participantes,
       partidos,
       resultadosOficiales,
+      pinAdminActual,
     }
     const guardarEstadoRemoto = async () => {
       const { error } = await clienteSupabase
@@ -626,6 +653,7 @@ export function App() {
     participantes,
     partidos,
     plazoCerrado,
+    pinAdminActual,
     resultadosOficiales,
   ])
 
@@ -704,7 +732,13 @@ export function App() {
       setErrorCambioPin('Los dos PIN no coinciden.')
       return
     }
-    setPinAdminActual(nuevoPin1.trim())
+    const nuevoPin = nuevoPin1.trim()
+    setPinAdminActual(nuevoPin)
+    try {
+      window.localStorage.setItem(PIN_ADMIN_STORAGE_KEY, nuevoPin)
+    } catch (error) {
+      console.error('No se pudo guardar el PIN en localStorage.', error)
+    }
     setNuevoPin1('')
     setNuevoPin2('')
     setCambiandoPin(false)
