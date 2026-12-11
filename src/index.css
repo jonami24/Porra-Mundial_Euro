@@ -56,14 +56,31 @@ body {
       ellipse 58% 42% at 50% 0%,
       rgba(56, 189, 248, 0.12),
       transparent 74%
-    ),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 960' fill='none'%3E%3Cg stroke='%2338BDF8' stroke-width='2'%3E%3Cpath d='M0 110h250l110 110h220l110-110h300l100 100h350M0 430h180l100-100h220l100 100h260l100-100h260l100 100h120M0 760h300l120-120h230l120 120h300l110-110h260'/%3E%3Cpath d='M210 0v150l120 120v180l-90 90v250M690 0v170l-100 100v190l110 110v220M1120 0v130l-110 110v180l100 100v220'/%3E%3C/g%3E%3Cg transform='translate(670 365)' stroke='%2338BDF8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M35 10h90v28c0 38-20 62-45 62S35 76 35 38V10Z'/%3E%3Cpath d='M35 24H12v18c0 27 17 42 39 44m74-62h23v18c0 27-17 42-39 44M80 100v28m-31 18h62m-53-18h44'/%3E%3C/g%3E%3C/svg%3E");
-  background-attachment: fixed, fixed, fixed;
-  background-position: center top, center top, center center;
-  background-repeat: no-repeat, no-repeat, no-repeat;
-  background-size: 100% 720px, 100% 680px, cover;
+    );
+  background-attachment: fixed, fixed;
+  background-position: center top, center top;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 720px, 100% 680px;
   color: var(--text-main);
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image: url('/euro-logo.png');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: min(62vw, 540px) auto;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
 }
 
 #root > .min-h-screen.bg-zinc-950 {
@@ -74,6 +91,112 @@ body {
   background-color: rgba(17, 27, 46, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0b1120;
+  background-image:
+    radial-gradient(
+      ellipse 78% 58% at 50% 35%,
+      rgba(37, 99, 235, 0.28),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 58% 44% at 50% 32%,
+      rgba(56, 189, 248, 0.16),
+      transparent 74%
+    );
+  transition: opacity 500ms ease;
+}
+
+.splash-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-content {
+  display: flex;
+  width: min(calc(100% - 40px), 420px);
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.splash-logo {
+  width: min(210px, 70vw);
+  height: auto;
+  object-fit: contain;
+  animation: splash-logo-entry 900ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+.splash-title {
+  margin-top: 26px;
+  color: #f1f5f9;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.splash-subtitle {
+  margin-top: 8px;
+  color: #94a3b8;
+  font-size: 0.875rem;
+}
+
+.splash-progress-track {
+  position: relative;
+  width: min(240px, 72vw);
+  height: 4px;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: rgba(148, 163, 184, 0.18);
+}
+
+.splash-progress-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  animation: splash-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes splash-logo-entry {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splash-progress-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-progress-bar {
+    animation-duration: 2.4s;
+  }
+
+  .splash-overlay {
+    transition-duration: 1ms;
+  }
 }
 
 html,

@@ -413,6 +413,10 @@ export function App() {
   )
   const [mensajeForm, setMensajeForm] = useState<string>('')
   const [estadoSupabaseListo, setEstadoSupabaseListo] = useState(false)
+  const [estadoInicialCargado, setEstadoInicialCargado] = useState(false)
+  const [splashVisible, setSplashVisible] = useState(true)
+  const [splashFadeOut, setSplashFadeOut] = useState(false)
+  const [splashMinimoCumplido, setSplashMinimoCumplido] = useState(false)
 
   const participantesAprobados = useMemo(
     () => participantes.filter((p) => p.aprobado && p.activado),
@@ -512,6 +516,19 @@ export function App() {
   }, [partidos])
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setSplashMinimoCumplido(true), 1600)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!splashMinimoCumplido || !estadoInicialCargado) return
+
+    setSplashFadeOut(true)
+    const timer = window.setTimeout(() => setSplashVisible(false), 500)
+    return () => window.clearTimeout(timer)
+  }, [estadoInicialCargado, splashMinimoCumplido])
+
+  useEffect(() => {
     if (
       fechasDisponibles.length > 0 &&
       !fechasDisponibles.includes(fechaTablaDiaria)
@@ -546,7 +563,10 @@ export function App() {
 
   useEffect(() => {
     const clienteSupabase = supabase
-    if (!clienteSupabase) return
+    if (!clienteSupabase) {
+      setEstadoInicialCargado(true)
+      return
+    }
 
     let cancelado = false
     const cargarEstadoRemoto = async () => {
@@ -558,6 +578,7 @@ export function App() {
 
       if (error) {
         console.error('No se pudo cargar el estado desde Supabase.', error)
+        if (!cancelado) setEstadoInicialCargado(true)
         return
       }
       if (cancelado) return
@@ -614,6 +635,7 @@ export function App() {
         }
       }
       setEstadoSupabaseListo(true)
+      setEstadoInicialCargado(true)
     }
 
     void cargarEstadoRemoto()
@@ -1594,6 +1616,31 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 antialiased pt-[env(safe-area-inset-top)]">
+      {splashVisible && (
+        <div
+          className={`splash-overlay${splashFadeOut ? ' is-fading' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="splash-content">
+            <img
+              src="/euro-logo.png"
+              alt="UEFA Euro 2028"
+              className="splash-logo"
+            />
+            <h1 className="splash-title">PORRA UEFA EURO 2028</h1>
+            <p className="splash-subtitle">Cargando datos oficiales...</p>
+            <div
+              className="splash-progress-track"
+              role="progressbar"
+              aria-label="Cargando datos oficiales"
+            >
+              <div className="splash-progress-bar" />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Cabecera */}
       <header className="sticky top-0 z-10 bg-zinc-950/90 px-4 pb-3 pt-4 backdrop-blur-md border-b border-zinc-900">
         <div className="mx-auto flex w-full max-w-md md:max-w-5xl items-center justify-between">
